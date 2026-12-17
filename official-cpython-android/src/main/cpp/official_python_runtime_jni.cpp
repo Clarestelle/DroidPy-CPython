@@ -221,7 +221,7 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_loadLibrary(
             throwIllegalState(
                 env,
                 "A different CPython runtime is already loaded in this Android process; "
-                "restart DroidPy before switching runtime slots"
+                "restart the Android host process before switching runtime slots"
             );
             return nullptr;
         }
@@ -312,7 +312,7 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_initialize(
     }
 
     // CPython reads PYTHONHOME during initialization. Restore the app process
-    // environment immediately afterward so Termux child processes are unaffected.
+    // environment immediately afterward so other child processes are unaffected.
     SavedEnvironmentValue oldHome("PYTHONHOME");
     SavedEnvironmentValue oldPath("PYTHONPATH");
     SavedEnvironmentValue oldNoUserSite("PYTHONNOUSERSITE");
@@ -330,7 +330,7 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_initialize(
     }
 
     // The initializing JNI thread must release the GIL. Every later call acquires
-    // it explicitly, allowing execution from DroidPy's worker threads.
+    // it explicitly, allowing execution from runtime worker threads.
     if (g_save_thread() == nullptr) {
         throwIllegalState(env, "Official CPython could not release its initialization thread state");
         return nullptr;
@@ -373,7 +373,7 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_runSimpleString(
 
     const int gilState = gilEnsure();
     const int result = runString(code, nullptr);
-    // Remove only DroidPy's temporary trace hook; ordinary Python tracing remains untouched.
+    // Remove only the runtime's temporary trace hook; ordinary Python tracing remains untouched.
     if (g_pause_trace_installed.exchange(false, std::memory_order_acq_rel)) {
         setTrace(nullptr, nullptr);
     }
