@@ -1,5 +1,13 @@
 # Future extraction plan
 
+## Current status — 2026-12-17
+
+- The Official ARM64 CPython source has been preserved here as a **114-file source snapshot**, including runtime, JNI, IPC, package-management, UI integration, native helper, tests, Android build configuration and CI context.
+- Snapshot source revision: `0cffb6222d751f2cead81df0b0cafc6d7b0ef5ca` from DroidPy 2.0.
+- DroidPy 2.0 has since been restored to its Termux-only runtime path. Host removal commit: `8e4e97167d3d9a2126397357712f05e0c7495a4e`; compile-fix commit: `f256856d74bd549165dca0ba835ad1549effea2a`.
+- Host CI run #1648 passed, including regression tests, Termux ARM64 bootstrap verification, signed Beta APK verification and Artifact upload. Beta versionCode: `21648`; Artifact ID: `17130723076`.
+- **This repository is currently a preserved source snapshot, not yet an independently buildable Android library/module.** Steps 2–7 below remain future work.
+
 ## Goal
 
 Keep Official ARM64 CPython available as an independently maintained DroidPy component while restoring DroidPy 2.0 to its pre-Official-CPython Termux runtime architecture.
