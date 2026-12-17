@@ -9,7 +9,7 @@ import java.nio.file.Files
  * The purelib path is discovered by that interpreter itself; Termux package paths are never
  * copied into or exposed to the isolated official runtime.
  */
-internal class OfficialPythonPackageEnvironment(
+class OfficialPythonPackageEnvironment(
     privateRoot: File,
     private val pipBootstrapper: OfficialPythonPipBootstrapper =
         OfficialPythonPipBootstrapper(privateRoot)

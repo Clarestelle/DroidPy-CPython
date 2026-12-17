@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
  * The caller must probe sysconfig.get_path("purelib") in that runtime and verify pip through
  * OfficialPythonRuntimeSession before enabling package operations.
  */
-internal class OfficialPythonPipBootstrapper(
+class OfficialPythonPipBootstrapper(
     private val filesRoot: File,
     private val connectionFactory: ConnectionFactory = ConnectionFactory { url ->
         (url.openConnection() as? HttpURLConnection)
