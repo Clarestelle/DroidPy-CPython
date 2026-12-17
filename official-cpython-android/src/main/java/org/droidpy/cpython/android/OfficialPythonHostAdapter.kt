@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.Closeable
 import java.io.File
 import java.nio.file.Files
+import org.json.JSONObject
 import org.droidpy.cpython.runtime.OfficialPythonPackageEnvironment
 import org.droidpy.cpython.runtime.OfficialPythonPackageManager
 import org.droidpy.cpython.runtime.PythonRuntimeServiceClient
@@ -42,8 +43,11 @@ class OfficialPythonHostAdapter(
     )
     private val packageDirectory = resolvePrivateDirectory(packageDirectory, "package directory")
 
-    val session: PythonRuntimeSession
-    val packageManager: OfficialPythonPackageManager
+    private val session: PythonRuntimeSession
+    private val packageManager: OfficialPythonPackageManager
+
+    data class InstalledPackage(val name: String, val version: String)
+    data class OutdatedPackage(val name: String, val currentVersion: String, val latestVersion: String)
 
     init {
         require(expectedMinorVersion == "3.14" || expectedMinorVersion == "3.15") {
@@ -92,6 +96,98 @@ class OfficialPythonHostAdapter(
             pipBootstrapped = pip.bootstrapped
         )
     }
+
+    /**
+     * Executes a script through the isolated runtime without exposing the Binder session type.
+     * Call from a worker thread; output callbacks are delivered by the runtime service.
+     */
+    fun executeScript(
+        script: File,
+        arguments: List<String> = emptyList(),
+        bridgeUrl: String = "",
+        bridgeToken: String = "",
+        isCancelled: () -> Boolean = { false },
+        onOutput: (String) -> Unit,
+        onDiagnostic: (JSONObject) -> Unit = {},
+        scriptSearchPaths: List<File> = emptyList()
+    ): Int = session.execute(
+        script = script,
+        workingDirectory = workingDirectory,
+        arguments = arguments,
+        bridgeUrl = bridgeUrl,
+        bridgeToken = bridgeToken,
+        isCancelled = isCancelled,
+        onOutput = onOutput,
+        onDiagnostic = onDiagnostic,
+        scriptSearchPaths = scriptSearchPaths
+    )
+
+    fun writeInput(data: String) = session.writeInput(data)
+
+    fun setPaused(paused: Boolean): Boolean = session.setPaused(paused)
+
+    fun interrupt(closeInput: Boolean = false): Boolean = session.interrupt(closeInput)
+
+    fun installPackage(
+        packageName: String,
+        upgrade: Boolean = false,
+        trustedHost: Boolean = false,
+        preferBinary: Boolean = false,
+        onOutput: (String) -> Unit
+    ): Int = packageManager.install(
+        packageName = packageName,
+        upgrade = upgrade,
+        trustedHost = trustedHost,
+        preferBinary = preferBinary,
+        onOutput = onOutput
+    )
+
+    fun installPackageToStaging(
+        packageName: String,
+        stagingDirectory: File,
+        upgrade: Boolean = false,
+        trustedHost: Boolean = false,
+        preferBinary: Boolean = false,
+        onOutput: (String) -> Unit
+    ): Int = packageManager.installToStaging(
+        packageName = packageName,
+        stagingDirectory = stagingDirectory,
+        upgrade = upgrade,
+        trustedHost = trustedHost,
+        preferBinary = preferBinary,
+        onOutput = onOutput
+    )
+
+    fun uninstallPackage(
+        packageName: String,
+        onOutput: (String) -> Unit
+    ): Int = packageManager.uninstall(packageName, onOutput)
+
+    fun upgradePackages(
+        packageNames: List<String>,
+        trustedHost: Boolean = false,
+        onOutput: (String) -> Unit
+    ): Int = packageManager.upgradeAll(packageNames, trustedHost, onOutput)
+
+    fun upgradePackagesToStaging(
+        packageNames: List<String>,
+        stagingDirectory: File,
+        trustedHost: Boolean = false,
+        onOutput: (String) -> Unit
+    ): Int = packageManager.upgradeAllToStaging(
+        packageNames = packageNames,
+        stagingDirectory = stagingDirectory,
+        trustedHost = trustedHost,
+        onOutput = onOutput
+    )
+
+    fun listInstalledPackages(): List<InstalledPackage> =
+        packageManager.listInstalled().map { InstalledPackage(it.name, it.version) }
+
+    fun listOutdatedPackages(trustedHost: Boolean = false): List<OutdatedPackage> =
+        packageManager.listOutdated(trustedHost).map {
+            OutdatedPackage(it.name, it.currentVersion, it.latestVersion)
+        }
 
     override fun close() {
         session.close()
