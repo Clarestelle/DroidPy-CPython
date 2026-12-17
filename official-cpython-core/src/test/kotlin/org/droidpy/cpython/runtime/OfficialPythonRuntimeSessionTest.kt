@@ -228,16 +228,15 @@ class OfficialPythonRuntimeSessionTest {
                 script,
                 root,
                 arguments = listOf("first", "two's"),
-                bridgeUrl = "http://127.0.0.1:1234",
-                bridgeToken = "test-token",
                 onOutput = {}
             )
             assertTrue(captured.contains("a\\'b.py"))
             assertTrue(captured.contains("'first', 'two\\'s'"))
-            assertTrue(captured.contains("DROIDPY_BRIDGE_URL"))
-            assertTrue(captured.contains("DROIDPY_BRIDGE_TOKEN"))
-            assertTrue(captured.contains("""_DroidPyTextOutput("stdout")"""))
-            assertTrue(captured.contains("""_DroidPyTextOutput("stderr")"""))
+            assertFalse(captured.contains("DROIDPY_BRIDGE_URL"))
+            assertFalse(captured.contains("DROIDPY_BRIDGE_TOKEN"))
+            assertFalse(captured.contains("DROIDPY_CRAWLER_MONITOR"))
+            assertTrue(captured.contains("""_RuntimeTextOutput("stdout")"""))
+            assertTrue(captured.contains("""_RuntimeTextOutput("stderr")"""))
         } finally {
             session.close()
             root.deleteRecursively()
@@ -260,15 +259,15 @@ class OfficialPythonRuntimeSessionTest {
                 )
             )
             assertTrue(source.contains("sys.argv = ['pip', 'install', '--target', '/tmp/droidpy-isolated-stage', 'package with spaces', 'two\\'s', 'C:\\\\temp\\\\wheel.whl']"))
-            assertTrue(source.contains("from pip._internal.cli.main import main as _droidpy_pip_main"))
-            assertTrue(source.contains("_droidpy_pip_main(sys.argv[1:])"))
+            assertTrue(source.contains("from pip._internal.cli.main import main as _runtime_pip_main"))
+            assertTrue(source.contains("_runtime_pip_main(sys.argv[1:])"))
             assertTrue(source.contains("_ACTIVE_INSTALLATIONS.clear()"))
             assertTrue(source.contains("sys.modules.get(\"pip._internal.commands.install\")"))
             assertTrue(source.contains("contextlib.nullcontext()"))
             assertTrue(source.contains("_prevent_further_imports = ("))
             assertTrue(source.contains("_ACTIVE_INSTALLATIONS.clear()"))
-            assertTrue(source.contains("_droidpy_import_blocker = getattr("))
-            assertTrue(source.contains("finder is not _droidpy_import_blocker"))
+            assertTrue(source.contains("_runtime_import_blocker = getattr("))
+            assertTrue(source.contains("finder is not _runtime_import_blocker"))
             assertTrue(source.contains("_prevent_further_imports = ("))
             assertTrue(source.startsWith("import runpy" + '\n' + "import sys" + '\n'))
             assertFalse(source.contains("runpy.run_module('pip', run_name=\"__main__\")"))
@@ -277,7 +276,7 @@ class OfficialPythonRuntimeSessionTest {
             assertTrue(source.contains("finder for finder in sys.meta_path"))
 
             val nonInstallSource = session.buildModuleRunnerSource("pip", listOf("list", "--format=json"))
-            assertTrue(nonInstallSource.contains("_droidpy_pip_main(sys.argv[1:])"))
+            assertTrue(nonInstallSource.contains("_runtime_pip_main(sys.argv[1:])"))
             assertFalse(nonInstallSource.contains("contextlib.nullcontext()"))
 
             var rejected = false
@@ -313,7 +312,7 @@ class OfficialPythonRuntimeSessionTest {
             val exitCode = session.executeSource("print('probe result')", root, { output.append(it) })
             assertEquals(0, exitCode)
             assertEquals("probe result\n", output.toString())
-            assertTrue(captured.contains("droidpy-source-"))
+            assertTrue(captured.contains("cpython-source-"))
         } finally {
             session.close()
             root.deleteRecursively()

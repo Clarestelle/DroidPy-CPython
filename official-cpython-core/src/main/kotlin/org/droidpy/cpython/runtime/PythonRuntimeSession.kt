@@ -19,8 +19,6 @@ interface PythonRuntimeSession : PythonRuntimeExecutor, Closeable {
         script: File,
         workingDirectory: File,
         arguments: List<String> = emptyList(),
-        bridgeUrl: String = "",
-        bridgeToken: String = "",
         isCancelled: () -> Boolean = { false },
         onOutput: (String) -> Unit,
         onDiagnostic: (JSONObject) -> Unit = {},

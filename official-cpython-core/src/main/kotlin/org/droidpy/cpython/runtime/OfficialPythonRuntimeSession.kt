@@ -25,7 +25,7 @@ class OfficialPythonRuntimeSession(
     private val setPausedRuntime: (Boolean) -> Boolean = { false }
 ) : PythonRuntimeSession {
     private val runtimeExecutor = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "DroidPy-Official-CPython").apply { isDaemon = true }
+        Thread(task, "Official-CPython-Runtime").apply { isDaemon = true }
     }
     // A fair lock serializes every script, pip command, and inventory probe that
     // enters through execute/executeSource/executeModule on this process-scoped JNI VM.
@@ -57,8 +57,6 @@ class OfficialPythonRuntimeSession(
         script: File,
         workingDirectory: File,
         arguments: List<String>,
-        bridgeUrl: String,
-        bridgeToken: String,
         isCancelled: () -> Boolean,
         onOutput: (String) -> Unit,
         onDiagnostic: (JSONObject) -> Unit,
@@ -102,8 +100,6 @@ class OfficialPythonRuntimeSession(
                 workingDirectory = workDir.absolutePath,
                 arguments = arguments,
                 scriptSearchPaths = searchPaths,
-                bridgeUrl = bridgeUrl,
-                bridgeToken = bridgeToken
             )
             val localExecution = runtimeExecutor.submit<Int> { executeCode(source) }
             execution = localExecution
@@ -218,7 +214,7 @@ class OfficialPythonRuntimeSession(
     ): Int {
         val workDir = workingDirectory.canonicalFile
         require(workDir.isDirectory) { "Python source working directory is missing" }
-        val runner = File.createTempFile(".droidpy-source-", ".py", workDir)
+        val runner = File.createTempFile(".cpython-source-", ".py", workDir)
         return try {
             runner.writeText(source, StandardCharsets.UTF_8)
             execute(
@@ -240,8 +236,6 @@ class OfficialPythonRuntimeSession(
         arguments: List<String>,
         workingDirectory: File,
         moduleSearchPaths: List<File>,
-        bridgeUrl: String,
-        bridgeToken: String,
         isCancelled: () -> Boolean,
         onOutput: (String) -> Unit
     ): Int {
@@ -249,14 +243,12 @@ class OfficialPythonRuntimeSession(
         require(workDir.isDirectory) { "Python module working directory is missing" }
         val searchPaths = moduleSearchPaths.map { it.canonicalFile }
         searchPaths.forEach { require(it.isDirectory) { "Python module search path is missing" } }
-        val runner = File.createTempFile(".droidpy-module-", ".py", workDir)
+        val runner = File.createTempFile(".cpython-module-", ".py", workDir)
         return try {
             runner.writeText(buildModuleRunnerSource(module, arguments, searchPaths), StandardCharsets.UTF_8)
             execute(
                 script = runner,
                 workingDirectory = workDir,
-                bridgeUrl = bridgeUrl,
-                bridgeToken = bridgeToken,
                 isCancelled = isCancelled,
                 onOutput = onOutput
             )
@@ -286,58 +278,58 @@ class OfficialPythonRuntimeSession(
 
                 # A previous CLI-style pip run may have left its process-exit
                 # import guard active in this long-lived JNI interpreter.
-                _droidpy_pip_install = sys.modules.get("pip._internal.commands.install")
-                if _droidpy_pip_install is None:
-                    import pip._internal.commands.install as _droidpy_pip_install
-                _droidpy_pip_install._ACTIVE_INSTALLATIONS.clear()
-                _droidpy_import_blocker = getattr(
-                    _droidpy_pip_install, "_IMPORT_BLOCKER", None
+                _runtime_pip_install = sys.modules.get("pip._internal.commands.install")
+                if _runtime_pip_install is None:
+                    import pip._internal.commands.install as _runtime_pip_install
+                _runtime_pip_install._ACTIVE_INSTALLATIONS.clear()
+                _runtime_import_blocker = getattr(
+                    _runtime_pip_install, "_IMPORT_BLOCKER", None
                 )
-                if _droidpy_import_blocker is not None:
+                if _runtime_import_blocker is not None:
                     sys.meta_path[:] = [
                         finder for finder in sys.meta_path
-                        if finder is not _droidpy_import_blocker
+                        if finder is not _runtime_import_blocker
                     ]
 
                 # --target writes only to the isolated staging directory, which is
                 # deliberately absent from sys.path. Pip's import guard is therefore
                 # unnecessary here and is unsafe in an interpreter that stays alive.
-                _droidpy_original_prevent_further_imports = (
-                    _droidpy_pip_install._prevent_further_imports
+                _runtime_original_prevent_further_imports = (
+                    _runtime_pip_install._prevent_further_imports
                 )
-                _droidpy_pip_install._prevent_further_imports = (
+                _runtime_pip_install._prevent_further_imports = (
                     lambda **_kwargs: contextlib.nullcontext()
                 )
                 try:
-                    from pip._internal.cli.main import main as _droidpy_pip_main
-                    raise SystemExit(_droidpy_pip_main(sys.argv[1:]))
+                    from pip._internal.cli.main import main as _runtime_pip_main
+                    raise SystemExit(_runtime_pip_main(sys.argv[1:]))
                 finally:
                     # pip 26.3 installs a process-wide audit hook that cannot be
                     # unregistered. Its policy is controlled by this active-token
                     # set, so always release tokens before returning to user code.
-                    _droidpy_pip_install._ACTIVE_INSTALLATIONS.clear()
-                    _droidpy_import_blocker = getattr(
-                        _droidpy_pip_install, "_IMPORT_BLOCKER", None
+                    _runtime_pip_install._ACTIVE_INSTALLATIONS.clear()
+                    _runtime_import_blocker = getattr(
+                        _runtime_pip_install, "_IMPORT_BLOCKER", None
                     )
-                    if _droidpy_import_blocker is not None:
+                    if _runtime_import_blocker is not None:
                         sys.meta_path[:] = [
                             finder for finder in sys.meta_path
-                            if finder is not _droidpy_import_blocker
+                            if finder is not _runtime_import_blocker
                         ]
-                    _droidpy_pip_install._prevent_further_imports = (
-                        _droidpy_original_prevent_further_imports
+                    _runtime_pip_install._prevent_further_imports = (
+                        _runtime_original_prevent_further_imports
                     )
                 """.trimIndent()
             } else {
                 """
-                _droidpy_original_meta_path = list(sys.meta_path)
+                _runtime_original_meta_path = list(sys.meta_path)
                 try:
                     # Use pip's in-process entry point: unlike cli(), main() releases
                     # its temporary import guard when the command returns.
-                    from pip._internal.cli.main import main as _droidpy_pip_main
-                    raise SystemExit(_droidpy_pip_main(sys.argv[1:]))
+                    from pip._internal.cli.main import main as _runtime_pip_main
+                    raise SystemExit(_runtime_pip_main(sys.argv[1:]))
                 finally:
-                    sys.meta_path[:] = _droidpy_original_meta_path
+                    sys.meta_path[:] = _runtime_original_meta_path
                 """.trimIndent()
             }
         } else {
@@ -419,8 +411,6 @@ class OfficialPythonRuntimeSession(
         workingDirectory: String,
         arguments: List<String>,
         scriptSearchPaths: List<File>,
-        bridgeUrl: String,
-        bridgeToken: String
     ): String {
         val args = arguments.joinToString(", ") { pythonLiteral(it) }
         val searchPaths = scriptSearchPaths.joinToString(", ") { pythonLiteral(it.canonicalPath) }
@@ -433,28 +423,28 @@ class OfficialPythonRuntimeSession(
             import sys
             import traceback
 
-            _droidpy_socket = socket.create_connection(("127.0.0.1", $port), timeout=20)
-            _droidpy_socket.settimeout(None)
-            _droidpy_input = _droidpy_socket.makefile("rb", buffering=0)
-            def _droidpy_send_frame(frame_type, data):
+            _runtime_socket = socket.create_connection(("127.0.0.1", $port), timeout=20)
+            _runtime_socket.settimeout(None)
+            _runtime_input = _runtime_socket.makefile("rb", buffering=0)
+            def _runtime_send_frame(frame_type, data):
                 if data:
-                    _droidpy_socket.sendall(frame_type + struct.pack("!I", len(data)) + data)
+                    _runtime_socket.sendall(frame_type + struct.pack("!I", len(data)) + data)
 
-            def _droidpy_send_output(data, stream):
-                _droidpy_send_frame(b"S" if stream == "stderr" else b"O", data)
+            def _runtime_send_output(data, stream):
+                _runtime_send_frame(b"S" if stream == "stderr" else b"O", data)
 
-            def _droidpy_send_diagnostic(event, **details):
+            def _runtime_send_diagnostic(event, **details):
                 try:
                     payload = json.dumps(
                         {"event": event, **details},
                         ensure_ascii=True,
                         separators=(",", ":")
                     ).encode("utf-8")
-                    _droidpy_send_frame(b"D", payload)
+                    _runtime_send_frame(b"D", payload)
                 except OSError:
                     pass
 
-            def _droidpy_system_exit_trace(error):
+            def _runtime_system_exit_trace(error):
                 # Record only bounded function names and line numbers. Never include
                 # source text, absolute paths, argv values, or exception messages.
                 frames = []
@@ -469,29 +459,29 @@ class OfficialPythonRuntimeSession(
                     current = current.tb_next
                 return ">".join(frames)
 
-            class _DroidPyBinaryOutput:
+            class _RuntimeBinaryOutput:
                 def __init__(self, stream):
                     self.stream = stream
                 def write(self, data):
                     raw = bytes(data)
-                    _droidpy_send_output(raw, self.stream)
+                    _runtime_send_output(raw, self.stream)
                     return len(raw)
                 def flush(self):
                     pass
                 def writable(self):
                     return True
 
-            class _DroidPyTextOutput:
+            class _RuntimeTextOutput:
                 encoding = "utf-8"
                 errors = "replace"
                 def __init__(self, stream):
                     self.stream = stream
-                    self.buffer = _DroidPyBinaryOutput(stream)
+                    self.buffer = _RuntimeBinaryOutput(stream)
                 def write(self, value):
                     if isinstance(value, bytes):
                         return self.buffer.write(value)
                     text = str(value)
-                    _droidpy_send_output(text.encode("utf-8", "replace"), self.stream)
+                    _runtime_send_output(text.encode("utf-8", "replace"), self.stream)
                     return len(text)
                 def flush(self):
                     pass
@@ -500,106 +490,101 @@ class OfficialPythonRuntimeSession(
                 def writable(self):
                     return True
 
-            def _droidpy_decode_input(data):
+            def _runtime_decode_input(data):
                 if b"\\x03" in data:
                     raise KeyboardInterrupt
                 return data.decode("utf-8", "replace")
 
-            class _DroidPyInput:
+            class _RuntimeInput:
                 encoding = "utf-8"
                 errors = "replace"
-                buffer = _droidpy_input
+                buffer = _runtime_input
                 def read(self, size=-1):
-                    return _droidpy_decode_input(self.buffer.read(size))
+                    return _runtime_decode_input(self.buffer.read(size))
                 def readline(self, size=-1):
-                    return _droidpy_decode_input(self.buffer.readline(size))
+                    return _runtime_decode_input(self.buffer.readline(size))
                 def isatty(self):
                     return True
                 def readable(self):
                     return True
 
-            _droidpy_old_stdout = sys.stdout
-            _droidpy_old_stderr = sys.stderr
-            _droidpy_old_stdin = sys.stdin
-            _droidpy_stdout = _DroidPyTextOutput("stdout")
-            _droidpy_stderr = _DroidPyTextOutput("stderr")
-            _droidpy_exit_code = 0
-            _droidpy_script = ${pythonLiteral(scriptPath)}
+            _runtime_old_stdout = sys.stdout
+            _runtime_old_stderr = sys.stderr
+            _runtime_old_stdin = sys.stdin
+            _runtime_stdout = _RuntimeTextOutput("stdout")
+            _runtime_stderr = _RuntimeTextOutput("stderr")
+            _runtime_exit_code = 0
+            _runtime_script = ${pythonLiteral(scriptPath)}
             try:
                 os.chdir(${pythonLiteral(workingDirectory)})
-                if ${pythonLiteral(bridgeUrl)}:
-                    os.environ["DROIDPY_BRIDGE_URL"] = ${pythonLiteral(bridgeUrl)}
-                    os.environ["DROIDPY_CRAWLER_MONITOR"] = "1"
-                if ${pythonLiteral(bridgeToken)}:
-                    os.environ["DROIDPY_BRIDGE_TOKEN"] = ${pythonLiteral(bridgeToken)}
-                sys.stdout = _droidpy_stdout
-                sys.stderr = _droidpy_stderr
-                sys.stdin = _DroidPyInput()
-                sys.argv = [_droidpy_script, $args]
+                sys.stdout = _runtime_stdout
+                sys.stderr = _runtime_stderr
+                sys.stdin = _RuntimeInput()
+                sys.argv = [_runtime_script, $args]
                 if sys.path:
-                    sys.path[0] = os.path.dirname(_droidpy_script)
+                    sys.path[0] = os.path.dirname(_runtime_script)
                 else:
-                    sys.path.insert(0, os.path.dirname(_droidpy_script))
+                    sys.path.insert(0, os.path.dirname(_runtime_script))
                 # Keep the script directory first, then expose this runtime's pip overlay.
                 sys.path[1:1] = [$searchPaths]
-                runpy.run_path(_droidpy_script, run_name="__main__")
+                runpy.run_path(_runtime_script, run_name="__main__")
             except SystemExit as error:
                 if error.code is None:
-                    _droidpy_exit_code = 0
+                    _runtime_exit_code = 0
                 elif isinstance(error.code, int):
-                    _droidpy_exit_code = error.code
+                    _runtime_exit_code = error.code
                     if error.code != 0:
-                        _droidpy_send_diagnostic(
+                        _runtime_send_diagnostic(
                             "system_exit",
                             exit_code=error.code,
-                            exit_trace=_droidpy_system_exit_trace(error)
+                            exit_trace=_runtime_system_exit_trace(error)
                         )
                 else:
-                    _droidpy_exit_code = 1
-                    _droidpy_send_diagnostic(
+                    _runtime_exit_code = 1
+                    _runtime_send_diagnostic(
                         "system_exit",
                         exit_code_type=type(error.code).__name__,
-                        exit_trace=_droidpy_system_exit_trace(error)
+                        exit_trace=_runtime_system_exit_trace(error)
                     )
-                    _droidpy_stderr.write(str(error.code) + "\\n")
+                    _runtime_stderr.write(str(error.code) + "\\n")
             except KeyboardInterrupt:
-                _droidpy_exit_code = 130
-                _droidpy_send_diagnostic("keyboard_interrupt")
-                traceback.print_exc(file=_droidpy_stderr)
+                _runtime_exit_code = 130
+                _runtime_send_diagnostic("keyboard_interrupt")
+                traceback.print_exc(file=_runtime_stderr)
             except BaseException as error:
-                _droidpy_exit_code = 1
-                _droidpy_exception_type = type(error).__name__
+                _runtime_exit_code = 1
+                _runtime_exception_type = type(error).__name__
                 if isinstance(error, ModuleNotFoundError):
                     # Record only the bounded import name, never the exception message or paths.
-                    _droidpy_missing_module = getattr(error, "name", None)
+                    _runtime_missing_module = getattr(error, "name", None)
                     if (
-                        isinstance(_droidpy_missing_module, str)
-                        and 0 < len(_droidpy_missing_module) <= 96
+                        isinstance(_runtime_missing_module, str)
+                        and 0 < len(_runtime_missing_module) <= 96
                         and all(
                             char.isalnum() or char in "._-"
-                            for char in _droidpy_missing_module
+                            for char in _runtime_missing_module
                         )
                     ):
-                        _droidpy_exception_type += "_missing_" + _droidpy_missing_module
-                _droidpy_send_diagnostic(
+                        _runtime_exception_type += "_missing_" + _runtime_missing_module
+                _runtime_send_diagnostic(
                     "unhandled_exception",
-                    exception_type=_droidpy_exception_type
+                    exception_type=_runtime_exception_type
                 )
-                traceback.print_exc(file=_droidpy_stderr)
+                traceback.print_exc(file=_runtime_stderr)
             finally:
-                sys.stdout = _droidpy_old_stdout
-                sys.stderr = _droidpy_old_stderr
-                sys.stdin = _droidpy_old_stdin
+                sys.stdout = _runtime_old_stdout
+                sys.stderr = _runtime_old_stderr
+                sys.stdin = _runtime_old_stdin
                 try:
-                    _droidpy_socket.sendall(b"E" + struct.pack("!i", _droidpy_exit_code))
+                    _runtime_socket.sendall(b"E" + struct.pack("!i", _runtime_exit_code))
                 except OSError:
                     pass
                 try:
-                    _droidpy_input.close()
+                    _runtime_input.close()
                 except OSError:
                     pass
                 try:
-                    _droidpy_socket.close()
+                    _runtime_socket.close()
                 except OSError:
                     pass
         """.trimIndent()

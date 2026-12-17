@@ -20,8 +20,6 @@ interface PythonRuntimeExecutor {
         arguments: List<String>,
         workingDirectory: File,
         moduleSearchPaths: List<File> = emptyList(),
-        bridgeUrl: String = "",
-        bridgeToken: String = "",
         isCancelled: () -> Boolean = { false },
         onOutput: (String) -> Unit
     ): Int
