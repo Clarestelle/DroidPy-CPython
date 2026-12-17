@@ -51,6 +51,11 @@ class PythonRuntimeServiceClient(
     @Volatile private var binding = false
     private var connectionLatch: CountDownLatch? = null
     private val connectionLock = Any()
+    private var serviceBound = false
+    private val foregroundServicePolicy = PythonRuntimeServiceForegroundPolicy(
+        start = { LongTaskService.start(appContext, "Official CPython runtime") },
+        stop = { LongTaskService.stop(appContext) }
+    )
     private val pending = ConcurrentHashMap<String, (Message) -> Unit>()
     private val replyThread = HandlerThread("DroidPy-Python-IPC").apply { start() }
     private val replyMessenger = Messenger(Handler(replyThread.looper) { message ->
@@ -63,6 +68,7 @@ class PythonRuntimeServiceClient(
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             synchronized(connectionLock) {
                 remote = service?.let(::Messenger)
+                serviceBound = remote != null || serviceBound
                 binding = remote != null
                 connectionLatch?.countDown()
             }
@@ -82,10 +88,12 @@ class PythonRuntimeServiceClient(
 
         override fun onBindingDied(name: ComponentName?) {
             onServiceDisconnected(name)
+            releaseDeadBinding()
         }
 
         override fun onNullBinding(name: ComponentName?) {
             onServiceDisconnected(name)
+            releaseDeadBinding()
         }
     }
 
@@ -293,13 +301,16 @@ class PythonRuntimeServiceClient(
             },
             cleanup = {
                 synchronized(connectionLock) {
-                    if (binding || remote != null) {
+                    if (serviceBound) {
                         runCatching { appContext.unbindService(serviceConnection) }
                     }
+                    serviceBound = false
                     remote = null
                     binding = false
                     connectionLatch?.countDown()
+                    connectionLatch = null
                 }
+                foregroundServicePolicy.stopIfStarted()
                 failPending(IllegalStateException("Python service session is closed"))
                 replyThread.quitSafely()
             }
@@ -339,24 +350,57 @@ class PythonRuntimeServiceClient(
             if (!binding) {
                 binding = true
                 connectionLatch = CountDownLatch(1)
-                val started = runCatching {
-                    appContext.bindService(
-                        Intent(appContext, LongTaskService::class.java),
-                        serviceConnection,
-                        Context.BIND_AUTO_CREATE
-                    )
-                }.getOrDefault(false)
-                if (!started) {
+                try {
+                    if (!serviceBound) {
+                        foregroundServicePolicy.startIfNeeded()
+                        serviceBound = appContext.bindService(
+                            Intent(appContext, LongTaskService::class.java),
+                            serviceConnection,
+                            Context.BIND_AUTO_CREATE
+                        )
+                        if (!serviceBound) {
+                            binding = false
+                            connectionLatch?.countDown()
+                            foregroundServicePolicy.stopIfStarted()
+                        }
+                    }
+                } catch (error: Exception) {
                     binding = false
                     connectionLatch?.countDown()
+                    runCatching { foregroundServicePolicy.stopIfStarted() }
+                    throw error
                 }
             }
             latch = connectionLatch ?: error("Python service binding was not initialized")
         }
-        check(latch.await(BIND_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-            "Timed out waiting for the isolated Python service to bind"
+        val connected = latch.await(BIND_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        if (!connected || remote == null) {
+            synchronized(connectionLock) {
+                if (remote == null && connectionLatch === latch) {
+                    if (serviceBound) {
+                        runCatching { appContext.unbindService(serviceConnection) }
+                    }
+                    serviceBound = false
+                    binding = false
+                    connectionLatch = null
+                    foregroundServicePolicy.stopIfStarted()
+                }
+            }
+            check(connected) { "Timed out waiting for the isolated Python service to bind" }
+            check(remote != null) { "Unable to bind the isolated Python service" }
         }
-        check(remote != null) { "Unable to bind the isolated Python service" }
+    }
+
+    private fun releaseDeadBinding() {
+        synchronized(connectionLock) {
+            if (serviceBound) {
+                runCatching { appContext.unbindService(serviceConnection) }
+            }
+            serviceBound = false
+            binding = false
+            connectionLatch = null
+            runCatching { foregroundServicePolicy.stopIfStarted() }
+        }
     }
 
     private fun requestOnce(
