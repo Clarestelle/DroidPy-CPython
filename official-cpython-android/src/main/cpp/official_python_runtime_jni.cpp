@@ -30,7 +30,6 @@ using PyGetVersionFn = const char* (*)();
 using PyInitializeFn = void (*)();
 using PyIsInitializedFn = int (*)();
 using PyRunSimpleStringFlagsFn = int (*)(const char*, void*);
-using PyFinalizeExFn = int (*)();
 using PyEvalSaveThreadFn = void* (*)();
 using PyGILStateEnsureFn = int (*)();
 using PyGILStateReleaseFn = void (*)(int);
@@ -43,7 +42,6 @@ PyGetVersionFn g_get_version = nullptr;
 PyInitializeFn g_initialize = nullptr;
 PyIsInitializedFn g_is_initialized = nullptr;
 PyRunSimpleStringFlagsFn g_run_string = nullptr;
-PyFinalizeExFn g_finalize = nullptr;
 PyEvalSaveThreadFn g_save_thread = nullptr;
 PyGILStateEnsureFn g_gil_ensure = nullptr;
 PyGILStateReleaseFn g_gil_release = nullptr;
@@ -260,7 +258,6 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_loadLibrary(
     g_run_string = reinterpret_cast<PyRunSimpleStringFlagsFn>(
         dlsym(g_python_handle, "PyRun_SimpleStringFlags")
     );
-    g_finalize = reinterpret_cast<PyFinalizeExFn>(dlsym(g_python_handle, "Py_FinalizeEx"));
     g_save_thread = reinterpret_cast<PyEvalSaveThreadFn>(dlsym(g_python_handle, "PyEval_SaveThread"));
     g_gil_ensure = reinterpret_cast<PyGILStateEnsureFn>(dlsym(g_python_handle, "PyGILState_Ensure"));
     g_gil_release = reinterpret_cast<PyGILStateReleaseFn>(dlsym(g_python_handle, "PyGILState_Release"));
@@ -269,7 +266,7 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_loadLibrary(
     g_add_pending_call = reinterpret_cast<PyAddPendingCallFn>(dlsym(g_python_handle, "Py_AddPendingCall"));
 
     if (g_get_version == nullptr || g_initialize == nullptr || g_is_initialized == nullptr ||
-        g_run_string == nullptr || g_finalize == nullptr || g_save_thread == nullptr ||
+        g_run_string == nullptr || g_save_thread == nullptr ||
         g_gil_ensure == nullptr || g_gil_release == nullptr || g_set_interrupt == nullptr ||
         g_eval_set_trace == nullptr || g_add_pending_call == nullptr) {
         throwIllegalState(env, "Official CPython is missing required embedding or GIL symbols");
