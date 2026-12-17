@@ -55,7 +55,7 @@ class OfficialPythonPipBootstrapper(
         require(prefix.toPath().startsWith(privateRoot.toPath())) {
             "Selected CPython prefix is outside app-private storage"
         }
-        val tempRoot = File(privateRoot, "tmp/droidpy-pip-bootstrap").apply {
+        val tempRoot = File(privateRoot, "tmp/cpython-pip-bootstrap").apply {
             if (!exists() && !mkdirs()) throw IOException("Unable to create pip bootstrap directory")
         }.canonicalFile
         require(tempRoot.toPath().startsWith(privateRoot.toPath())) {
@@ -69,7 +69,7 @@ class OfficialPythonPipBootstrapper(
         if (!stageParent.exists() && !stageParent.mkdirs()) {
             throw IOException("Unable to create CPython purelib parent directory")
         }
-        val stage = Files.createTempDirectory(stageParent.toPath(), ".droidpy-pip-stage-").toFile()
+        val stage = Files.createTempDirectory(stageParent.toPath(), ".cpython-pip-stage-").toFile()
         var installedPip = false
         var installedDistInfo = false
         try {
@@ -114,7 +114,7 @@ class OfficialPythonPipBootstrapper(
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "DroidPy-Pip-Bootstrap/1")
+                    setRequestProperty("User-Agent", "CPython-Pip-Bootstrap/1")
                     setRequestProperty("Accept-Encoding", "identity")
                     connect()
                 }

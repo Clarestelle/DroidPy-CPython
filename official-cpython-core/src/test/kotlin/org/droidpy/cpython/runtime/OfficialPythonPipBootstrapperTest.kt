@@ -46,7 +46,7 @@ class OfficialPythonPipBootstrapperTest {
             assertThrows(java.io.IOException::class.java) {
                 bootstrapper.install(prefix, purelib)
             }
-            val temp = File(root, "tmp/droidpy-pip-bootstrap")
+            val temp = File(root, "tmp/cpython-pip-bootstrap")
             assertTrue(temp.listFiles().orEmpty().isEmpty())
             assertFalse(File(purelib, "pip").exists())
         } finally {
