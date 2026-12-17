@@ -280,34 +280,30 @@ class PythonRuntimeServiceClient(
         if (!closed.compareAndSet(false, true)) return
 
         inputReady = false
-        var closeFailure: Exception? = null
-        try {
-            if (remote != null) {
-                requestOnce(
-                    PythonRuntimeIpc.MESSAGE_CLOSE,
-                    PythonRuntimeIpc.MESSAGE_CLOSED,
-                    timeoutMs = CLOSE_TIMEOUT_MS,
-                    allowClosed = true
-                )
-            }
-        } catch (error: Exception) {
-            closeFailure = error
-        } finally {
-            synchronized(connectionLock) {
-                if (binding || remote != null) {
-                    runCatching { appContext.unbindService(serviceConnection) }
+        PythonRuntimeServiceClosePolicy.close(
+            remoteClose = {
+                if (remote != null) {
+                    requestOnce(
+                        PythonRuntimeIpc.MESSAGE_CLOSE,
+                        PythonRuntimeIpc.MESSAGE_CLOSED,
+                        timeoutMs = CLOSE_TIMEOUT_MS,
+                        allowClosed = true
+                    )
                 }
-                remote = null
-                binding = false
-                connectionLatch?.countDown()
+            },
+            cleanup = {
+                synchronized(connectionLock) {
+                    if (binding || remote != null) {
+                        runCatching { appContext.unbindService(serviceConnection) }
+                    }
+                    remote = null
+                    binding = false
+                    connectionLatch?.countDown()
+                }
+                failPending(IllegalStateException("Python service session is closed"))
+                replyThread.quitSafely()
             }
-            failPending(IllegalStateException("Python service session is closed"))
-            replyThread.quitSafely()
-        }
-
-        closeFailure?.let {
-            throw IllegalStateException("Unable to close the Python service session cleanly", it)
-        }
+        )
     }
 
     private fun withRunner(prefix: String, source: String, action: (File) -> Int): Int {
