@@ -71,7 +71,26 @@ internal object PythonPackagePipArguments {
         }
     }
 
-    fun buildUninstallArguments(packageName: String): List<String> {
+
+    fun buildUpgradeAllArguments(
+        packageNames: List<String>,
+        trustedHost: Boolean,
+        targetDirectory: File? = null
+    ): List<String> {
+        val targets = packageNames
+            .onEach(::requireValidPackageName)
+            .filterNot { normalizePackageName(it) in PROTECTED_PACKAGES }
+            .distinctBy(::normalizePackageName)
+            .ifEmpty { listOf("pip") }
+        return buildInstallArguments(
+            targets,
+            upgrade = true,
+            trustedHost = trustedHost,
+            targetDirectory = targetDirectory
+        )
+    }
+
+    fun buildUninstallArguments(packageName: String) {
         requireValidPackageName(packageName)
         require(normalizePackageName(packageName) !in PROTECTED_PACKAGES) {
             "Core pip tooling cannot be removed from the package manager"

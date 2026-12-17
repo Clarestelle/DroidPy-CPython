@@ -10,7 +10,7 @@ class OfficialPythonPackageManagerTest {
 
     @Test
     fun acceptsExtrasAndVersionConstraintsAsSafePackageRequirements() {
-        val arguments = OfficialPythonPackageManager.buildInstallArguments(
+        val arguments = PythonPackagePipArguments.buildInstallArguments(
             packageNames = listOf("httpx[socks]>=0.27"),
             upgrade = false,
             trustedHost = false
@@ -20,7 +20,7 @@ class OfficialPythonPackageManagerTest {
 
     @Test
     fun forwardsPreferBinaryToPipInstallArguments() {
-        val arguments = OfficialPythonPackageManager.buildInstallArguments(
+        val arguments = PythonPackagePipArguments.buildInstallArguments(
             packageNames = listOf("sample-package"),
             upgrade = false,
             trustedHost = false,
@@ -31,7 +31,7 @@ class OfficialPythonPackageManagerTest {
     @Test
     fun addsRuntimeOverlayAsThePipTarget() {
         val target = java.io.File("/data/user/0/org.droidpy/files/py_user/lib/python/runtimes/official-jni/3.15/cp315/android_aarch64/site-packages")
-        val arguments = OfficialPythonPackageManager.buildInstallArguments(
+        val arguments = PythonPackagePipArguments.buildInstallArguments(
             packageNames = listOf("httpx"),
             upgrade = false,
             trustedHost = false,
@@ -112,7 +112,7 @@ class OfficialPythonPackageManagerTest {
 
             assertEquals(
                 staging.canonicalFile,
-                OfficialPythonPackageManager.validateStagingDirectory(staging, overlay)
+                PythonPackagePipArguments.validateStagingDirectory(staging, overlay)
             )
         } finally {
             root.deleteRecursively()
@@ -127,7 +127,7 @@ class OfficialPythonPackageManagerTest {
             val overlay = java.io.File(staging, "overlay").apply { mkdirs() }
 
             assertThrows(IllegalArgumentException::class.java) {
-                OfficialPythonPackageManager.validateStagingDirectory(staging, overlay)
+                PythonPackagePipArguments.validateStagingDirectory(staging, overlay)
             }
         } finally {
             root.deleteRecursively()
@@ -142,7 +142,7 @@ class OfficialPythonPackageManagerTest {
             java.io.File(staging, "stale.py").writeText("stale = True")
 
             assertThrows(IllegalArgumentException::class.java) {
-                OfficialPythonPackageManager.validateStagingDirectory(staging, null)
+                PythonPackagePipArguments.validateStagingDirectory(staging, null)
             }
         } finally {
             root.deleteRecursively()
@@ -151,7 +151,7 @@ class OfficialPythonPackageManagerTest {
 
     @Test
     fun buildsInstallArgumentsWithoutShellInterpolation() {
-        val arguments = OfficialPythonPackageManager.buildInstallArguments(
+        val arguments = PythonPackagePipArguments.buildInstallArguments(
             packageNames = listOf("httpx", "beautifulsoup4"),
             upgrade = true,
             trustedHost = true
@@ -232,14 +232,14 @@ class OfficialPythonPackageManagerTest {
     @Test
     fun rejectsShellSyntaxInPackageNames() {
         assertThrows(IllegalArgumentException::class.java) {
-            OfficialPythonPackageManager.buildInstallArguments(
+            PythonPackagePipArguments.buildInstallArguments(
                 listOf("httpx; rm -rf /"),
                 upgrade = false,
                 trustedHost = false
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            OfficialPythonPackageManager.buildUninstallArguments("../pip")
+            PythonPackagePipArguments.buildUninstallArguments("../pip")
         }
     }
 
@@ -247,14 +247,14 @@ class OfficialPythonPackageManagerTest {
     fun protectsCorePipToolingFromUninstall() {
         listOf("pip", "Setuptools", "wheel").forEach { packageName ->
             assertThrows(IllegalArgumentException::class.java) {
-                OfficialPythonPackageManager.buildUninstallArguments(packageName)
+                PythonPackagePipArguments.buildUninstallArguments(packageName)
             }
         }
     }
 
     @Test
     fun bulkUpgradeFiltersProtectedPackagesAndDeduplicatesTargets() {
-        val arguments = OfficialPythonPackageManager.buildUpgradeAllArguments(
+        val arguments = PythonPackagePipArguments.buildUpgradeAllArguments(
             packageNames = listOf("httpx", "HTTPX", "pip", "setuptools", "wheel", "idna"),
             trustedHost = false
         )
@@ -275,7 +275,7 @@ class OfficialPythonPackageManagerTest {
 
     @Test
     fun bulkUpgradeFallsBackToPipWhenNoEligiblePackagesExist() {
-        val arguments = OfficialPythonPackageManager.buildUpgradeAllArguments(
+        val arguments = PythonPackagePipArguments.buildUpgradeAllArguments(
             packageNames = listOf("pip", "setuptools", "wheel"),
             trustedHost = false
         )

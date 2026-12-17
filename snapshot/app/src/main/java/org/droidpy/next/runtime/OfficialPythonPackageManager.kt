@@ -40,7 +40,7 @@ internal class OfficialPythonPackageManager(
         onOutput: (String) -> Unit,
         preferBinary: Boolean = false
     ): Int = execute(
-        buildInstallArguments(
+        PythonPackagePipArguments.buildInstallArguments(
             listOf(packageName), upgrade, trustedHost, packageTarget, preferBinary
         ),
         onOutput
@@ -58,9 +58,11 @@ internal class OfficialPythonPackageManager(
         onOutput: (String) -> Unit,
         preferBinary: Boolean = false
     ): Int {
-        val stagingTarget = validateStagingDirectory(stagingDirectory, packageTarget)
+        val stagingTarget = PythonPackagePipArguments.validateStagingDirectory(
+            stagingDirectory, packageTarget
+        )
         return execute(
-            buildInstallArguments(
+            PythonPackagePipArguments.buildInstallArguments(
                 listOf(packageName), upgrade, trustedHost, stagingTarget, preferBinary
             ),
             onOutput
@@ -68,13 +70,16 @@ internal class OfficialPythonPackageManager(
     }
 
     fun uninstall(packageName: String, onOutput: (String) -> Unit): Int =
-        execute(buildUninstallArguments(packageName), onOutput)
+        execute(PythonPackagePipArguments.buildUninstallArguments(packageName), onOutput)
 
     fun upgradeAll(
         packageNames: List<String>,
         trustedHost: Boolean = false,
         onOutput: (String) -> Unit
-    ): Int = execute(buildUpgradeAllArguments(packageNames, trustedHost, packageTarget), onOutput)
+    ): Int = execute(
+        PythonPackagePipArguments.buildUpgradeAllArguments(packageNames, trustedHost, packageTarget),
+        onOutput
+    )
 
     /** Installs the selected upgrade set into an isolated staging directory. */
     fun upgradeAllToStaging(
@@ -83,8 +88,13 @@ internal class OfficialPythonPackageManager(
         trustedHost: Boolean = false,
         onOutput: (String) -> Unit
     ): Int {
-        val stagingTarget = validateStagingDirectory(stagingDirectory, packageTarget)
-        return execute(buildUpgradeAllArguments(packageNames, trustedHost, stagingTarget), onOutput)
+        val stagingTarget = PythonPackagePipArguments.validateStagingDirectory(
+            stagingDirectory, packageTarget
+        )
+        return execute(
+            PythonPackagePipArguments.buildUpgradeAllArguments(packageNames, trustedHost, stagingTarget),
+            onOutput
+        )
     }
 
     fun listInstalled(): List<InstalledPackage> {
@@ -189,56 +199,6 @@ internal class OfficialPythonPackageManager(
             if (trustedHost) addTrustedHosts(this)
         }
 
-        private val PACKAGE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
-        private val PROTECTED_PACKAGES = setOf("pip", "setuptools", "wheel")
-
-        /**
-         * A staging target must already exist, be empty, and be physically separate from
-         * the runtime overlay. This prevents pip --target from merging into live packages.
-         */
-        internal fun validateStagingDirectory(
-            stagingDirectory: File,
-            runtimeOverlay: File?
-        ): File = PythonPackagePipArguments.validateStagingDirectory(
-            stagingDirectory,
-            runtimeOverlay
-        )
-
-        internal fun buildInstallArguments(
-            packageNames: List<String>,
-            upgrade: Boolean,
-            trustedHost: Boolean,
-            targetDirectory: File? = null,
-            preferBinary: Boolean = false
-        ): List<String> = PythonPackagePipArguments.buildInstallArguments(
-            packageNames = packageNames,
-            upgrade = upgrade,
-            trustedHost = trustedHost,
-            targetDirectory = targetDirectory,
-            preferBinary = preferBinary
-        )
-
-        internal fun buildUninstallArguments(packageName: String): List<String> =
-            PythonPackagePipArguments.buildUninstallArguments(packageName)
-
-        internal fun buildUpgradeAllArguments(
-            packageNames: List<String>,
-            trustedHost: Boolean,
-            targetDirectory: File? = null
-        ): List<String> {
-            val targets = packageNames
-                .onEach(::requireValidPackageName)
-                .filterNot { normalizePackageName(it) in PROTECTED_PACKAGES }
-                .distinctBy(::normalizePackageName)
-                .ifEmpty { listOf("pip") }
-            return buildInstallArguments(
-                targets,
-                upgrade = true,
-                trustedHost = trustedHost,
-                targetDirectory = targetDirectory
-            )
-        }
-
         /** Earlier import paths win when a normalized distribution exists in multiple roots. */
         internal fun prioritizeInstalledPackagesBySearchPath(
             packagesBySearchPath: List<List<InstalledPackage>>
@@ -297,10 +257,6 @@ internal class OfficialPythonPackageManager(
             val end = output.lastIndexOf(']')
             require(start >= 0 && end > start) { "pip returned an invalid JSON package list" }
             return JSONArray(output.substring(start, end + 1))
-        }
-
-        private fun requireValidPackageName(packageName: String) {
-            require(PACKAGE_NAME.matches(packageName)) { "Invalid Python package name" }
         }
 
         private fun normalizePackageName(packageName: String): String =
