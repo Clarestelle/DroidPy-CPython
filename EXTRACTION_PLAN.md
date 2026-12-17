@@ -2,27 +2,31 @@
 
 ## Current status — 2026-12-17
 
-- The Official ARM64 CPython source has been preserved here as a **114-file source snapshot**, including runtime, JNI, IPC, package-management, UI integration, native helper, tests, Android build configuration and CI context.
-- Snapshot source revision: `0cffb6222d751f2cead81df0b0cafc6d7b0ef5ca` from DroidPy 2.0.
-- DroidPy 2.0 has since been restored to its Termux-only runtime path. Host removal commit: `8e4e97167d3d9a2126397357712f05e0c7495a4e`; compile-fix commit: `f256856d74bd549165dca0ba835ad1549effea2a`.
-- Host CI run #1648 passed, including regression tests, Termux ARM64 bootstrap verification, signed Beta APK verification and Artifact upload. Beta versionCode: `21648`; Artifact ID: `17130723076`.
-- **This repository is currently a preserved source snapshot, not yet an independently buildable Android library/module.** Steps 2–7 below remain future work.
+- Preserved the original Official ARM64 CPython implementation from DroidPy 2.0, with source provenance recorded in this repository.
+- Created three independent root Gradle modules:
+  - `:python-package-core`: generic pip argument and staging helpers.
+  - `:official-cpython-core`: CPython runtime/session/package manager, provisioning, archive verification, slot registry and JNI host.
+  - `:official-cpython-android`: Android service/IPC, process policy, JNI C++ shim and ARM64 CMake build.
+- Moved the relevant source and unit tests into those modules. The modules are now buildable from the repository root; the original host app remains preserved under `snapshot/`.
+- CI #9 passed: [DroidPy-CPython Actions run 50092538523](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50092538523). It ran both JVM test suites and built the Android AAR, including the ARM64 CMake target.
+- DroidPy 2.0 was restored to its Termux-only runtime path in host commit `8e4e97167d3d9a2126397357712f05e0c7495a4e`; compile-fix commit `f256856d74bd549165dca0ba835ad1549effea2a`; host CI #1648 passed with Beta versionCode `21648` and Artifact ID `17130723076`.
+- **Not yet a drop-in SDK or fully independent app integration.** The original `EmbeddedTermuxBridge.kt` remains mixed in the host snapshot, and shared package transaction/registry code is still in that snapshot because it was used by both Termux and Official CPython.
 
 ## Goal
 
-Keep Official ARM64 CPython available as an independently maintained DroidPy component while restoring DroidPy 2.0 to its pre-Official-CPython Termux runtime architecture.
+Keep Official ARM64 CPython available as an independently maintained DroidPy component while keeping DroidPy 2.0 on its Termux-only runtime architecture.
 
 ## Work sequence
 
 1. **Map ownership.** Trace every CPython-specific type, service, JNI symbol, manifest declaration, setting, package route, Gradle dependency and CI step. Mark each item as CPython-only, shared infrastructure or Termux-only.
-2. **Define module boundary.** Introduce a standalone Android library/module for the CPython runtime. Keep Android UI and app lifecycle integration behind small host interfaces.
-3. **Separate shared infrastructure deliberately.** Do not move Termux-specific code into the CPython module. Do not duplicate generic package transaction code without documenting ownership and compatibility.
-4. **Isolate native build.** Move CPython JNI and its NDK/CMake configuration into the module, preserving ARM64 ABI requirements and artifact verification.
-5. **Isolate tests.** Move CPython unit and instrumentation tests with the implementation; add independent module build and test tasks.
-6. **Document host contract.** Specify runtime lifecycle, execution, cancellation, output, package-management and error-reporting interfaces required by DroidPy.
-7. **Validate the independent repository.** Build and test the module independently before removing its implementation from DroidPy 2.0.
-8. **Restore DroidPy 2.0.** Remove Official CPython references from the host project in focused commits, preserving Termux Python and Android ARM64 support.
-9. **Prove both sides.** Run DroidPy 2.0 regression/Termux checks and the independent CPython module checks. Record exact commits and artifacts.
+2. **Create independent core modules.** Keep generic pip/package helpers separate from CPython runtime logic; expose small public runtime/session interfaces.
+3. **Separate Android host adapter.** Keep Binder/Messenger, foreground service, process policy, JNI C++ and CMake inside the Android module.
+4. **Separate shared package infrastructure deliberately.** Do not move Termux-specific code into the CPython modules. Do not duplicate generic transaction/registry logic without documenting ownership and compatibility.
+5. **Extract app bridge integration.** Split CPython bridge calls out of the mixed `EmbeddedTermuxBridge.kt` behind a narrow host API.
+6. **Extract UI/settings integration.** Define the module's install/select/upgrade/remove contract without depending on DroidPy screens or app resources.
+7. **Validate independent modules.** Run JVM tests and Android AAR/CMake build from the repository root; keep this CI independent of the host app snapshot.
+8. **Restore DroidPy 2.0.** Keep Official CPython out of the host project while preserving Termux Python and Android ARM64 support.
+9. **Prove both sides.** Run DroidPy 2.0 regression/Termux checks and independent CPython module checks. Record exact commits and artifacts.
 
 ## Safety constraints
 
@@ -31,4 +35,4 @@ Keep Official ARM64 CPython available as an independently maintained DroidPy com
 - Never remove a mixed file wholesale; split CPython and Termux responsibilities first.
 - Do not assume shared package ownership/overlay logic is CPython-only.
 - Do not migrate user-installed runtime data or signing material into this repository.
-- Treat a green DroidPy host CI run as host validation only; it does not replace independent module validation.
+- A successful module AAR build validates the module, not a complete consuming app integration or a physical-device runtime test.
