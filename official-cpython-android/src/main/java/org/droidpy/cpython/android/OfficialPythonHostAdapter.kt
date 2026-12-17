@@ -6,6 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import org.json.JSONObject
 import org.droidpy.cpython.runtime.OfficialPythonPackageEnvironment
+import org.droidpy.cpython.runtime.PrivateStagingDirectoryPolicy
 import org.droidpy.cpython.runtime.OfficialPythonPackageManager
 import org.droidpy.cpython.runtime.PythonRuntimeServiceClient
 import org.droidpy.cpython.runtime.PythonRuntimeSession
