@@ -51,7 +51,7 @@ class LongTaskService : Service() {
         ThreadPoolExecutor.AbortPolicy()
     )
     private val controlLifecycleLock = ReentrantReadWriteLock(true)
-    @Volatile private var acceptingControls = true
+    private val controlAvailability = RuntimeControlAvailabilityGate()
 
     @Volatile
     private var runtimeHost: OfficialPythonRuntimeHost? = null
@@ -148,7 +148,7 @@ class LongTaskService : Service() {
 
     override fun onDestroy() {
         activeExecutionCancelled.get()?.set(true)
-        acceptingControls = false
+        controlAvailability.beginClose()
         controlExecutor.shutdown()
         RuntimeTaskSubmissionPolicy.submit(
             executor = runtimeExecutor,
@@ -197,11 +197,12 @@ class LongTaskService : Service() {
             return
         }
 
+        val initializationToken = controlAvailability.beginInitialization()
         submitLifecycleTask(replyTo, PythonRuntimeIpc.MESSAGE_INITIALIZED, requestId) {
             try {
                 val host = runtimeHost ?: OfficialPythonRuntimeHost(filesDir).also { runtimeHost = it }
                 val version = host.initialize(File(prefixPath), expectedVersion)
-                acceptingControls = true
+                controlAvailability.completeInitialization(initializationToken)
                 sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INITIALIZED, requestId) {
                     putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, true)
                     putString(PythonRuntimeIpc.KEY_RUNTIME_VERSION, version)
@@ -466,7 +467,7 @@ class LongTaskService : Service() {
     private fun handleClose(request: Message) {
         val replyTo = request.replyTo ?: return
         val requestId = request.data.getString(PythonRuntimeIpc.KEY_REQUEST_ID).orEmpty()
-        acceptingControls = false
+        controlAvailability.beginClose()
         submitLifecycleTask(replyTo, PythonRuntimeIpc.MESSAGE_CLOSED, requestId) {
             controlLifecycleLock.writeLock().lock()
             try {
@@ -495,7 +496,7 @@ class LongTaskService : Service() {
         RuntimeControlTaskPolicy.submit(
             executor = controlExecutor,
             lifecycleLock = controlLifecycleLock,
-            isAccepting = { acceptingControls },
+            isAccepting = controlAvailability::isAccepting,
             task = task,
             onFailure = { error ->
                 sendReply(replyTo, responseWhat, requestId) {
