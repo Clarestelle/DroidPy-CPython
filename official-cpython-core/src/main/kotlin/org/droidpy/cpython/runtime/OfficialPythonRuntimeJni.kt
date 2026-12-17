@@ -74,7 +74,7 @@ class OfficialPythonRuntimeJni(filesRoot: File) {
         runtimePrefix: File,
         expectedMinorVersion: String
     ): InitializedRuntime {
-        val loaded = loadVerifiedRuntime(runtimePrefix, expectedMinorVersion)
+        loadVerifiedRuntime(runtimePrefix, expectedMinorVersion)
         val prefix = validatePrefix(runtimePrefix)
         val actualVersion = OfficialPythonRuntimeNative.initialize(prefix.absolutePath)
         require(actualVersion.startsWith("$expectedMinorVersion.")) {
