@@ -90,7 +90,7 @@ internal object PythonPackagePipArguments {
         )
     }
 
-    fun buildUninstallArguments(packageName: String) {
+    fun buildUninstallArguments(packageName: String): List<String> {
         requireValidPackageName(packageName)
         require(normalizePackageName(packageName) !in PROTECTED_PACKAGES) {
             "Core pip tooling cannot be removed from the package manager"
