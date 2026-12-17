@@ -6,6 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import org.droidpy.next.runtime.OfficialPythonPackageEnvironment
 import org.droidpy.next.runtime.OfficialPythonPackageManager
+import org.droidpy.next.runtime.PythonRuntimeServiceClient
 import org.droidpy.next.runtime.PythonRuntimeSession
 
 /**
@@ -33,21 +34,9 @@ class OfficialPythonHostAdapter(
     private val appContext = context.applicationContext
     private val privateRoot = appContext.filesDir.canonicalFile
 
-    private val runtimePrefix = requirePrivateDirectory(
-        candidate = runtimePrefix,
-        label = "runtime prefix",
-        createIfMissing = false
-    )
-    private val workingDirectory = requirePrivateDirectory(
-        candidate = workingDirectory,
-        label = "working directory",
-        createIfMissing = true
-    )
-    private val packageDirectory = requirePrivateDirectory(
-        candidate = packageDirectory,
-        label = "package directory",
-        createIfMissing = true
-    )
+    private val runtimePrefix = resolvePrivateDirectory(runtimePrefix, "runtime prefix")
+    private val workingDirectory = resolvePrivateDirectory(workingDirectory, "working directory")
+    private val packageDirectory = resolvePrivateDirectory(packageDirectory, "package directory")
 
     val session: PythonRuntimeSession
     val packageManager: OfficialPythonPackageManager
@@ -56,11 +45,18 @@ class OfficialPythonHostAdapter(
         require(expectedMinorVersion == "3.14" || expectedMinorVersion == "3.15") {
             "Unsupported official CPython minor version"
         }
+        require(runtimePrefix.isDirectory) {
+            "Official CPython runtime prefix is unavailable"
+        }
+
         val runtimePath = this.runtimePrefix.toPath()
         val packagePath = this.packageDirectory.toPath()
         require(!runtimePath.startsWith(packagePath) && !packagePath.startsWith(runtimePath)) {
             "Official CPython packages must use a separate runtime-specific package directory"
         }
+
+        ensureDirectory(this.workingDirectory, "working directory")
+        ensureDirectory(this.packageDirectory, "package directory")
 
         session = PythonRuntimeServiceClient(
             context = appContext,
@@ -97,26 +93,29 @@ class OfficialPythonHostAdapter(
         session.close()
     }
 
-    private fun requirePrivateDirectory(
-        candidate: File,
-        label: String,
-        createIfMissing: Boolean
-    ): File {
+    private fun resolvePrivateDirectory(candidate: File, label: String): File {
         require(!Files.isSymbolicLink(candidate.toPath())) {
             "Official CPython $label cannot be a symbolic link"
-        }
-        if (createIfMissing && !candidate.exists()) {
-            require(candidate.mkdirs()) {
-                "Cannot create Official CPython $label"
-            }
         }
         val canonical = candidate.canonicalFile
         require(canonical != privateRoot && canonical.toPath().startsWith(privateRoot.toPath())) {
             "Official CPython $label must remain inside app-private storage"
         }
-        require(canonical.isDirectory) {
-            "Official CPython $label is unavailable"
-        }
         return canonical
+    }
+
+    private fun ensureDirectory(directory: File, label: String) {
+        if (!directory.exists()) {
+            require(directory.mkdirs()) {
+                "Cannot create Official CPython $label"
+            }
+        }
+        require(!Files.isSymbolicLink(directory.toPath()) && directory.isDirectory) {
+            "Official CPython $label is unavailable or unsafe"
+        }
+        val canonical = directory.canonicalFile
+        require(canonical == directory && canonical.toPath().startsWith(privateRoot.toPath())) {
+            "Official CPython $label resolves outside app-private storage"
+        }
     }
 }
