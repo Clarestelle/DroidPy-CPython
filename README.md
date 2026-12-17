@@ -14,6 +14,25 @@ The reusable CPython modules now live at the repository root and build independe
 
 The Android module packages the JNI bridge, not a preinstalled Python runtime. Runtime archives are selected from the pinned catalog and installed into app-private storage by the core installer.
 
+## App-facing API
+
+Use `org.droidpy.cpython.android.OfficialPythonHostAdapter` as the host application's entry point. It owns the Binder-backed session and the runtime-specific pip manager; the app does not need to construct the service client or access JNI directly.
+
+```kotlin
+val adapter = OfficialPythonHostAdapter(
+    context = context,
+    runtimePrefix = installedRuntimePrefix,
+    expectedMinorVersion = "3.15",
+    workingDirectory = appFilesDir,
+    packageDirectory = File(appFilesDir, "python-packages/official-cpython/site-packages")
+)
+val runtime = adapter.initialize()
+val session = adapter.session
+val packages = adapter.packageManager
+```
+
+Close the adapter when the host no longer needs the runtime session. The package manager writes only to the supplied runtime-specific package directory; this API does not accept Termux or shared-runtime package paths.
+
 ## Build and test
 
 Requirements:
