@@ -52,6 +52,9 @@ class LongTaskService : Service() {
     )
     private val controlLifecycleLock = ReentrantReadWriteLock(true)
     private val controlAvailability = RuntimeControlAvailabilityGate()
+    private val shutdownInterruptExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "DroidPy-Python-Shutdown").apply { isDaemon = true }
+    }
 
     @Volatile
     private var runtimeHost: OfficialPythonRuntimeHost? = null
@@ -150,19 +153,34 @@ class LongTaskService : Service() {
         activeExecutionCancelled.get()?.set(true)
         controlAvailability.beginClose()
         controlExecutor.shutdown()
+
+        // The service runtime executor may currently be blocked inside execute(). Interrupt
+        // that session on a separate worker before queuing host cleanup behind the execution.
+        RuntimeShutdownInterruptPolicy.submit(
+            executor = shutdownInterruptExecutor,
+            lifecycleLock = controlLifecycleLock,
+            interrupt = {
+                runCatching { runtimeHost?.requireSession()?.interrupt(closeInput = true) }
+            },
+            onRejected = { }
+        )
+        shutdownInterruptExecutor.shutdown()
+
         RuntimeTaskSubmissionPolicy.submit(
             executor = runtimeExecutor,
             task = {
-                // Do not close the host until every accepted control has finished.
+                // Do not close the host until accepted controls and the shutdown interrupt drain.
                 // Defer restoring interruption until after close so session cleanup is not
                 // itself interrupted while waiting for its runtime worker.
                 ExecutorTerminationPolicy.runAfterTermination(controlExecutor) {
-                    controlLifecycleLock.writeLock().lock()
-                    try {
-                        runCatching { runtimeHost?.close() }
-                        runtimeHost = null
-                    } finally {
-                        controlLifecycleLock.writeLock().unlock()
+                    ExecutorTerminationPolicy.runAfterTermination(shutdownInterruptExecutor) {
+                        controlLifecycleLock.writeLock().lock()
+                        try {
+                            runCatching { runtimeHost?.close() }
+                            runtimeHost = null
+                        } finally {
+                            controlLifecycleLock.writeLock().unlock()
+                        }
                     }
                 }
             },
