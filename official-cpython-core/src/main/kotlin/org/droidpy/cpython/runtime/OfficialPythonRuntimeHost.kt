@@ -5,11 +5,11 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * Owns the single official CPython interpreter for the isolated :python process.
+ * Owns one official CPython interpreter session in the current app process.
  *
- * This class must only be constructed by LongTaskService after its process-name guard
- * succeeds. The UI process talks to this host through Messenger and must never create
- * OfficialPythonRuntimeJni directly.
+ * The host validates the selected private runtime prefix and keeps the process-scoped JNI
+ * interpreter behind a session contract. It has no dependency on a DroidPy Activity, service,
+ * Binder endpoint, or UI lifecycle.
  */
 class OfficialPythonRuntimeHost(
     filesRoot: File
@@ -38,7 +38,7 @@ class OfficialPythonRuntimeHost(
             val existing = session
             if (existing != null) {
                 check(runtimeKey == key) {
-                    "A different official CPython runtime is already hosted; restart the Python service"
+                    "A different official CPython runtime is already hosted; close the host and create a new process before switching runtime slots"
                 }
                 existing
             } else {
@@ -60,7 +60,7 @@ class OfficialPythonRuntimeHost(
     }
 
     fun requireSession(): OfficialPythonRuntimeSession =
-        session ?: error("Official CPython runtime has not been initialized in :python")
+        session ?: error("Official CPython runtime has not been initialized")
 
     override fun close() {
         val previous = synchronized(lock) {

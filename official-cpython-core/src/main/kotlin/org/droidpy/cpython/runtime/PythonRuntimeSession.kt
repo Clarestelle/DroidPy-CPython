@@ -5,11 +5,10 @@ import java.io.File
 import org.json.JSONObject
 
 /**
- * Complete lifecycle and terminal contract for one official CPython runtime session.
+ * Lifecycle and execution contract for one official CPython runtime session.
  *
- * The UI/bridge layer depends on this boundary rather than the in-process JNI implementation,
- * allowing a Binder-backed session hosted by the isolated :python process to replace it without
- * changing script, package, stdin, Stop, or Pause call sites.
+ * Package operations and runtime execution share this boundary without depending on a
+ * particular Android Activity, service, IPC protocol or user interface.
  */
 interface PythonRuntimeSession : PythonRuntimeExecutor, Closeable {
     val isInputReady: Boolean

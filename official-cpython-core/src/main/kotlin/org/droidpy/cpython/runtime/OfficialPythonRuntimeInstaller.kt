@@ -74,7 +74,7 @@ class OfficialPythonRuntimeInstaller(
         val release = OfficialPythonRuntimeCatalog.find(version)
             ?: throw IllegalArgumentException("Python $version is not in the pinned official Android catalog")
         val root = filesRoot.canonicalFile
-        require(root.isDirectory) { "DroidPy app-private files directory is unavailable" }
+        require(root.isDirectory) { "App-private files directory is unavailable" }
 
         val before = registry.snapshot()
         require(before.activeSlot != slot) {

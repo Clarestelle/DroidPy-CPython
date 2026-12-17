@@ -1,60 +1,31 @@
-# DroidPy-CPython
+# Official CPython for Android
 
-A standalone Gradle build for the Official ARM64 CPython components preserved from DroidPy 2.0.
-
-The CPython modules live at the repository root and build independently of the DroidPy application. The original host source context remains under `snapshot/` for historical provenance only; reintegration into DroidPy 2.0 is not a project goal.
+An independently maintained ARM64 CPython runtime project. It is separate from DroidPy 2.0: neither project consumes the other's runtime or host-integration layer.
 
 ## Modules
 
 | Module | Responsibility |
 |---|---|
 | `:python-package-core` | Runtime-neutral pip argument validation and safe staging helpers; pure Kotlin/JVM. |
-| `:official-cpython-core` | CPython runtime session, pip manager, pinned catalog, download/extract/probe/install, slot registry and JNI host; pure Kotlin/JVM. |
-| `:official-cpython-android` | Android foreground service, Binder/Messenger IPC, process policy, JNI C++ shim and ARM64 CMake build; Android Library/AAR. |
+| `:official-cpython-core` | CPython runtime/session, pip bootstrap and package manager, pinned catalog, archive download/extraction/probing/installation, slot registry and JNI declarations. |
+| `:official-cpython-android` | Android NDK/CMake build that packages the ARM64 JNI shared library. It contains no DroidPy host adapter, foreground service, Binder/Messenger IPC, UI, or app lifecycle integration. |
 
-The Android module packages the JNI bridge, not a preinstalled Python runtime. Runtime archives are selected from the pinned catalog and installed into app-private storage by the core installer.
+The Android artifact packages the JNI shared library, not a preinstalled Python runtime. Runtime archives are selected from the pinned catalog and installed into app-private storage by the core installer.
 
-## App-facing API
+## Runtime API
 
-Use `org.droidpy.cpython.android.OfficialPythonHostAdapter` as the Android application's entry point for this standalone CPython runtime. The adapter owns the Binder-backed session and runtime-specific package manager. The host should call the adapter facade rather than accessing implementation-level session, service-client, or package-manager classes.
+The standalone runtime is composed from the core APIs:
 
-```kotlin
-val adapter = OfficialPythonHostAdapter(
-    context = context,
-    runtimePrefix = installedRuntimePrefix,
-    expectedMinorVersion = "3.15",
-    workingDirectory = appFilesDir,
-    packageDirectory = File(
-        appFilesDir,
-        "python-packages/official-cpython/site-packages"
-    )
-)
+- `OfficialPythonRuntimeCatalog` selects pinned official Android ARM64 releases and source-build metadata.
+- `OfficialPythonRuntimeInstaller` downloads, verifies, extracts and installs a runtime into an available slot.
+- `OfficialPythonRuntimeHost` owns one in-process interpreter session.
+- `OfficialPythonRuntimeSession` executes scripts and manages stdin, pause and interrupt.
+- `OfficialPythonPackageEnvironment` bootstraps pip.
+- `OfficialPythonPackageManager` manages packages in one runtime-specific package directory.
 
-// initialize() performs service/runtime and pip setup.
-// Run initialization and other blocking runtime/package operations on a worker thread.
-val initialization = adapter.initialize()
+The former DroidPy-specific app adapter, isolated service, Binder/Messenger protocol, foreground-service policy and their tests have been removed. This repository does not provide a DroidPy 2.0 integration path.
 
-// Execute scripts through the adapter; callbacks receive runtime output.
-val exitCode = adapter.executeScript(
-    script = File(appFilesDir, "main.py"),
-    onOutput = { output -> /* forward output to the host UI */ }
-)
-
-// Package operations also go through the facade.
-val installExitCode = adapter.installPackage(
-    packageName = "httpx",
-    preferBinary = true,
-    onOutput = { output -> /* forward package output */ }
-)
-val installed = adapter.listInstalledPackages()
-
-// Close when the host no longer needs the runtime session.
-adapter.close()
-```
-
-The example assumes the runtime has already been installed into `installedRuntimePrefix`, the script exists, and all blocking calls run off the main thread. The package manager writes only to the supplied runtime-specific package directory; this API does not accept Termux or shared-runtime package paths.
-
-**Foreground-service launch requirement:** On Android 12 (API 31) and later, when the host targets API 31 or later, initialize the adapter while the host app is visible to the user (for example, in response to a user action from a foreground Activity). The adapter starts a foreground service during initialization; starting that service from the background can throw `ForegroundServiceStartNotAllowedException` unless the host qualifies for a documented Android exemption. Dispatch the blocking initialization to a worker thread without postponing the service start until the app has moved to the background.
+Runtime prefixes, package directories and staging paths must remain within the owning app's private storage. Package directories must remain separate from the runtime prefix.
 
 ## Build and test
 
@@ -71,26 +42,14 @@ Run from the repository root:
 gradle --configure-on-demand \
   :python-package-core:test \
   :official-cpython-core:test \
-  :official-cpython-android:testDebugUnitTest \
   :official-cpython-android:assembleDebug \
   --no-daemon
 ```
 
 The same checks run in [GitHub Actions](https://github.com/sumengjin/DroidPy-CPython/actions/workflows/python-package-core.yml).
 
-Latest verified standalone build:
-- CI run #34: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50170182111)
-- Validated source commit: `f0dd15eb3b82c8a68919ba41bcd2160fce8bbe73`
-- The run completed `:python-package-core:test`, `:official-cpython-core:test`, `:official-cpython-android:testDebugUnitTest` and `:official-cpython-android:assembleDebug`.
+## Historical source snapshot
 
-## Historical host snapshot
+`snapshot/` preserves the original DroidPy 2.0 source context for provenance only. It is excluded from the root Gradle build and is not an active integration target. It remains unchanged.
 
-`snapshot/` preserves the original DroidPy 2.0 source context, including mixed Termux and Official-CPython responsibilities. It is excluded from the root Gradle build and retained for provenance and historical reference; it is not an active integration target. The standalone CPython modules are maintained independently, and no DroidPy UI/settings migration, bridge extraction or consuming-host SDK roadmap is planned here.
-
-The source snapshot was captured from:
-- Source repository: https://github.com/sumengjin/DroidPy-2.0
-- Snapshot source commit: `0cffb6222d751f2cead81df0b0cafc6d7b0ef5ca`
-
-DroidPy 2.0 has since been restored to its Termux-only runtime path. Removing Official CPython from that host did not remove Android `arm64-v8a` or Termux ARM64 support.
-
-See [EXTRACTION_PLAN.md](EXTRACTION_PLAN.md) and [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md) for project boundaries and source history.
+The snapshot source repository is https://github.com/sumengjin/DroidPy-2.0. See [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md) for source history.

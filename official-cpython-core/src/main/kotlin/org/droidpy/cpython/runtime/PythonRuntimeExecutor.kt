@@ -5,9 +5,8 @@ import java.io.File
 /**
  * Execution boundary consumed by official-runtime package operations.
  *
- * Keeping pip and compatibility probes behind this interface allows the same package
- * workflows to run through an in-process test session or a Binder-backed Python service
- * without coupling package management to the JNI session implementation.
+ * Keeping pip and compatibility probes behind this interface avoids coupling package
+ * management to a particular session implementation.
  */
 interface PythonRuntimeExecutor {
     fun executeSource(
