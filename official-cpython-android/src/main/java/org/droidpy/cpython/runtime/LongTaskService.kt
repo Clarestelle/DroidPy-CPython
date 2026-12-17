@@ -19,8 +19,12 @@ import androidx.core.app.NotificationCompat
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
@@ -36,6 +40,18 @@ class LongTaskService : Service() {
     private val runtimeExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "DroidPy-Python-Service").apply { isDaemon = true }
     }
+    // Controls run independently of both the main looper and the serialized Python executor.
+    private val controlExecutor = ThreadPoolExecutor(
+        CONTROL_THREAD_COUNT,
+        CONTROL_THREAD_COUNT,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(CONTROL_QUEUE_CAPACITY),
+        { task -> Thread(task, "DroidPy-Python-Control").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()
+    )
+    private val controlLifecycleLock = ReentrantReadWriteLock(true)
+    @Volatile private var acceptingControls = true
 
     @Volatile
     private var runtimeHost: OfficialPythonRuntimeHost? = null
@@ -132,11 +148,25 @@ class LongTaskService : Service() {
 
     override fun onDestroy() {
         activeExecutionCancelled.get()?.set(true)
+        acceptingControls = false
+        controlExecutor.shutdown()
         RuntimeTaskSubmissionPolicy.submit(
             executor = runtimeExecutor,
             task = {
-                runCatching { runtimeHost?.close() }
-                runtimeHost = null
+                try {
+                    // Accepted controls finish before the host/session is closed.
+                    controlExecutor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } finally {
+                    controlLifecycleLock.writeLock().lock()
+                    try {
+                        runCatching { runtimeHost?.close() }
+                        runtimeHost = null
+                    } finally {
+                        controlLifecycleLock.writeLock().unlock()
+                    }
+                }
             },
             onRejected = { }
         )
@@ -171,6 +201,7 @@ class LongTaskService : Service() {
             try {
                 val host = runtimeHost ?: OfficialPythonRuntimeHost(filesDir).also { runtimeHost = it }
                 val version = host.initialize(File(prefixPath), expectedVersion)
+                acceptingControls = true
                 sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INITIALIZED, requestId) {
                     putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, true)
                     putString(PythonRuntimeIpc.KEY_RUNTIME_VERSION, version)
@@ -322,18 +353,18 @@ class LongTaskService : Service() {
     private fun handleWriteInput(request: Message) {
         val replyTo = request.replyTo ?: return
         val requestId = request.data.getString(PythonRuntimeIpc.KEY_REQUEST_ID).orEmpty()
-        try {
-            require(isValidEnvelope(request.data, requestId)) { "Unsupported IPC request envelope" }
-            val input = request.data.getString(PythonRuntimeIpc.KEY_INPUT).orEmpty()
-            require(input.length <= MAX_INPUT_CHARS) { "Python input exceeds the supported size" }
+        val input = request.data.getString(PythonRuntimeIpc.KEY_INPUT).orEmpty()
+        if (!isValidEnvelope(request.data, requestId) || input.length > MAX_INPUT_CHARS) {
+            sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INPUT_WRITTEN, requestId) {
+                putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                putString(PythonRuntimeIpc.KEY_ERROR, "Unsupported input request")
+            }
+            return
+        }
+        submitControlTask(replyTo, PythonRuntimeIpc.MESSAGE_INPUT_WRITTEN, requestId) {
             runtimeHost?.requireSession()?.writeInput(input)
             sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INPUT_WRITTEN, requestId) {
                 putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, true)
-            }
-        } catch (error: Exception) {
-            sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INPUT_WRITTEN, requestId) {
-                putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
-                putString(PythonRuntimeIpc.KEY_ERROR, error.message ?: "Python input was rejected")
             }
         }
     }
@@ -341,18 +372,19 @@ class LongTaskService : Service() {
     private fun handleSetPaused(request: Message) {
         val replyTo = request.replyTo ?: return
         val requestId = request.data.getString(PythonRuntimeIpc.KEY_REQUEST_ID).orEmpty()
-        try {
-            require(isValidEnvelope(request.data, requestId)) { "Unsupported IPC request envelope" }
-            val paused = request.data.getBoolean(PythonRuntimeIpc.KEY_PAUSED)
+        if (!isValidEnvelope(request.data, requestId)) {
+            sendReply(replyTo, PythonRuntimeIpc.MESSAGE_PAUSE_CHANGED, requestId) {
+                putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                putString(PythonRuntimeIpc.KEY_ERROR, "Unsupported or missing IPC request envelope")
+            }
+            return
+        }
+        val paused = request.data.getBoolean(PythonRuntimeIpc.KEY_PAUSED)
+        submitControlTask(replyTo, PythonRuntimeIpc.MESSAGE_PAUSE_CHANGED, requestId) {
             val changed = runtimeHost?.requireSession()?.setPaused(paused) == true
             sendReply(replyTo, PythonRuntimeIpc.MESSAGE_PAUSE_CHANGED, requestId) {
                 putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, changed)
                 putBoolean(PythonRuntimeIpc.KEY_PAUSED, paused && changed)
-            }
-        } catch (error: Exception) {
-            sendReply(replyTo, PythonRuntimeIpc.MESSAGE_PAUSE_CHANGED, requestId) {
-                putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
-                putString(PythonRuntimeIpc.KEY_ERROR, error.message ?: "Python pause request failed")
             }
         }
     }
@@ -360,18 +392,20 @@ class LongTaskService : Service() {
     private fun handleInterrupt(request: Message) {
         val replyTo = request.replyTo ?: return
         val requestId = request.data.getString(PythonRuntimeIpc.KEY_REQUEST_ID).orEmpty()
-        try {
-            require(isValidEnvelope(request.data, requestId)) { "Unsupported IPC request envelope" }
-            activeExecutionCancelled.get()?.set(true)
-            val closeInput = request.data.getBoolean(PythonRuntimeIpc.KEY_CLOSE_INPUT, false)
+        if (!isValidEnvelope(request.data, requestId)) {
+            sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INTERRUPTED, requestId) {
+                putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                putString(PythonRuntimeIpc.KEY_ERROR, "Unsupported or missing IPC request envelope")
+            }
+            return
+        }
+        // Cancellation is visible to the execution loop immediately; socket/JNI work stays off-main.
+        activeExecutionCancelled.get()?.set(true)
+        val closeInput = request.data.getBoolean(PythonRuntimeIpc.KEY_CLOSE_INPUT, false)
+        submitControlTask(replyTo, PythonRuntimeIpc.MESSAGE_INTERRUPTED, requestId) {
             val interrupted = runtimeHost?.requireSession()?.interrupt(closeInput) == true
             sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INTERRUPTED, requestId) {
                 putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, interrupted)
-            }
-        } catch (error: Exception) {
-            sendReply(replyTo, PythonRuntimeIpc.MESSAGE_INTERRUPTED, requestId) {
-                putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
-                putString(PythonRuntimeIpc.KEY_ERROR, error.message ?: "Python interrupt request failed")
             }
         }
     }
@@ -432,7 +466,9 @@ class LongTaskService : Service() {
     private fun handleClose(request: Message) {
         val replyTo = request.replyTo ?: return
         val requestId = request.data.getString(PythonRuntimeIpc.KEY_REQUEST_ID).orEmpty()
+        acceptingControls = false
         submitLifecycleTask(replyTo, PythonRuntimeIpc.MESSAGE_CLOSED, requestId) {
+            controlLifecycleLock.writeLock().lock()
             try {
                 runtimeHost?.close()
                 runtimeHost = null
@@ -444,8 +480,41 @@ class LongTaskService : Service() {
                     putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
                     putString(PythonRuntimeIpc.KEY_ERROR, error.javaClass.simpleName)
                 }
+            } finally {
+                controlLifecycleLock.writeLock().unlock()
             }
         }
+    }
+
+    private fun submitControlTask(
+        replyTo: Messenger,
+        responseWhat: Int,
+        requestId: String,
+        task: () -> Unit
+    ) {
+        RuntimeTaskSubmissionPolicy.submit(
+            executor = controlExecutor,
+            task = {
+                controlLifecycleLock.readLock().lock()
+                try {
+                    check(acceptingControls) { "Python runtime is closing" }
+                    task()
+                } catch (error: Exception) {
+                    sendReply(replyTo, responseWhat, requestId) {
+                        putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                        putString(PythonRuntimeIpc.KEY_ERROR, error.message ?: "Python control request failed")
+                    }
+                } finally {
+                    controlLifecycleLock.readLock().unlock()
+                }
+            },
+            onRejected = {
+                sendReply(replyTo, responseWhat, requestId) {
+                    putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                    putString(PythonRuntimeIpc.KEY_ERROR, "Python service is shutting down or busy")
+                }
+            }
+        )
     }
 
     private fun submitLifecycleTask(
@@ -509,6 +578,8 @@ class LongTaskService : Service() {
     }
 
     companion object {
+        private const val CONTROL_THREAD_COUNT = 3
+        private const val CONTROL_QUEUE_CAPACITY = 64
         private const val MAX_OUTPUT_CHARS = 16 * 1024
         private const val MAX_INPUT_CHARS = 64 * 1024
         private const val MAX_JSON_CHARS = 1024 * 1024
