@@ -5,12 +5,12 @@
 | Item | Reference |
 |---|---|
 | Host project | https://github.com/sumengjin/DroidPy-2.0 |
-| Pre-Official-CPython baseline | `a401f801aacd398dd96c5af9ae500db75d5fa5a7` |
+| Pre-Official-CPython baseline | `aa51d647390d25fd0588cb6bc1199315113f5667` |
 | Preserved source snapshot | `0cffb6222d751f2cead81df0b0cafc6d7b0ef5ca` |
 | Snapshot date | 2026-12-17 |
 | Snapshot validation | [Android Build #1643](https://github.com/sumengjin/DroidPy-2.0/actions/runs/50075445810) — completed successfully |
 
-The source comparison reports 377 commits between the pre-Official-CPython baseline and the preserved snapshot. The original commit graph remains authoritative in DroidPy 2.0; this repository preserves the source snapshot and exact source references rather than fabricating a replacement history.
+The pre-implementation boundary is the parent of the first CPython JNI loading commit (`ce4a3d6ad757dec12bd2c1ee46273bad91ab0040`). The migration design note was documented earlier, on 2026-12-09; the first CPython JNI implementation was committed on 2026-12-12. The original commit graph remains authoritative in DroidPy 2.0; this repository preserves the source snapshot and exact source references rather than fabricating a replacement history.
 
 ## What was captured
 
