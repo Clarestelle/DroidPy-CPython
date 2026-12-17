@@ -20,7 +20,7 @@ The following integration-only layer has been removed from the active build:
 - Foreground-service lifecycle, process guard, IPC control and executor-shutdown policies that existed solely for that service.
 - Unit tests dedicated only to the removed adapter/service/IPC policies.
 
-The standalone CPython runtime, installer, archive verification, package environment/manager, runtime catalog, JNI loader and historical source provenance remain separate project responsibilities. The JNI/script bridge still requires a further audit for residual DroidPy-specific environment variables and transport behavior.
+The standalone CPython runtime, installer, archive verification, package environment/manager, runtime catalog, JNI loader and historical source provenance remain separate project responsibilities. The JNI/script execution path has been audited: DroidPy-specific bridge URL/token/crawler environment injection is removed. The remaining loopback socket is an internal, framed stdin/stdout/stderr/diagnostic channel between the Kotlin runtime session and the embedded interpreter; it is not an Android Service, Binder/Messenger IPC, or an external DroidPy host integration.
 
 ## Historical snapshot
 
