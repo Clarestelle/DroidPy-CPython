@@ -275,10 +275,14 @@ class PythonRuntimeServiceClient(
     }
 
     override fun close() {
+        if (closed.get()) return
+        checkNotMainThread()
         if (!closed.compareAndSet(false, true)) return
+
         inputReady = false
-        if (remote != null) {
-            runCatching {
+        var closeFailure: Exception? = null
+        try {
+            if (remote != null) {
                 requestOnce(
                     PythonRuntimeIpc.MESSAGE_CLOSE,
                     PythonRuntimeIpc.MESSAGE_CLOSED,
@@ -286,17 +290,24 @@ class PythonRuntimeServiceClient(
                     allowClosed = true
                 )
             }
-        }
-        synchronized(connectionLock) {
-            if (binding || remote != null) {
-                runCatching { appContext.unbindService(serviceConnection) }
+        } catch (error: Exception) {
+            closeFailure = error
+        } finally {
+            synchronized(connectionLock) {
+                if (binding || remote != null) {
+                    runCatching { appContext.unbindService(serviceConnection) }
+                }
+                remote = null
+                binding = false
+                connectionLatch?.countDown()
             }
-            remote = null
-            binding = false
-            connectionLatch?.countDown()
+            failPending(IllegalStateException("Python service session is closed"))
+            replyThread.quitSafely()
         }
-        failPending(IllegalStateException("Python service session is closed"))
-        replyThread.quitSafely()
+
+        closeFailure?.let {
+            throw IllegalStateException("Unable to close the Python service session cleanly", it)
+        }
     }
 
     private fun withRunner(prefix: String, source: String, action: (File) -> Int): Int {
