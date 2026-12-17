@@ -1,4 +1,4 @@
-package org.droidpy.next.runtime
+package org.droidpy.cpython.runtime
 
 /**
  * Pinned official Android CPython releases mirrored from Frostwork's toolchain locks.

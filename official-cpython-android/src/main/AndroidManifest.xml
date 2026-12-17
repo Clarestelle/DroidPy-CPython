@@ -5,7 +5,7 @@
 
     <application>
         <service
-            android:name="org.droidpy.next.runtime.LongTaskService"
+            android:name="org.droidpy.cpython.runtime.LongTaskService"
             android:process=":python"
             android:exported="false"
             android:stopWithTask="false"

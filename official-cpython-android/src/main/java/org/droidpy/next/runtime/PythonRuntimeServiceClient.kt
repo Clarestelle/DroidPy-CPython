@@ -1,4 +1,4 @@
-package org.droidpy.next.runtime
+package org.droidpy.cpython.runtime
 
 import android.content.ComponentName
 import android.content.Context

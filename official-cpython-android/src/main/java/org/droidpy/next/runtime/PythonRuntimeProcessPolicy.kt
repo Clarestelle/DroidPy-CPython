@@ -1,4 +1,4 @@
-package org.droidpy.next.runtime
+package org.droidpy.cpython.runtime
 
 /**
  * Process-name policy shared by the Application and isolated Python service.

@@ -1,4 +1,4 @@
-package org.droidpy.next.runtime
+package org.droidpy.cpython.runtime
 
 import android.app.Application
 import android.app.Notification

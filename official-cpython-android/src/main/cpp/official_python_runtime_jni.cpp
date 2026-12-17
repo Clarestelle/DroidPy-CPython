@@ -172,7 +172,7 @@ struct SavedEnvironmentValue {
 }  // namespace
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_loadLibrary(
+Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_loadLibrary(
         JNIEnv* env, jclass, jstring runtimePrefixValue, jstring expectedVersionValue) {
     if (runtimePrefixValue == nullptr || expectedVersionValue == nullptr) {
         throwIllegalState(env, "Official CPython runtime path and version are required");
@@ -294,7 +294,7 @@ Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_loadLibrary(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_initialize(
+Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_initialize(
         JNIEnv* env, jclass, jstring runtimePrefixValue) {
     if (runtimePrefixValue == nullptr) {
         throwIllegalState(env, "Official CPython runtime prefix is required");
@@ -350,7 +350,7 @@ Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_initialize(
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_runSimpleString(
+Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_runSimpleString(
         JNIEnv* env, jclass, jstring codeValue) {
     if (codeValue == nullptr) {
         throwIllegalState(env, "Python source code is required");
@@ -396,7 +396,7 @@ Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_runSimpleString(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_setExecutionPaused(
+Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_setExecutionPaused(
         JNIEnv*, jclass, jboolean paused) {
     PyAddPendingCallFn addPendingCall = nullptr;
     {
@@ -427,7 +427,7 @@ Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_setExecutionPaused(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_org_droidpy_next_runtime_OfficialPythonRuntimeNative_requestInterrupt(
+Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_requestInterrupt(
         JNIEnv* env, jclass) {
     PyErrSetInterruptFn setInterrupt = nullptr;
     {

@@ -4,10 +4,10 @@ import android.content.Context
 import java.io.Closeable
 import java.io.File
 import java.nio.file.Files
-import org.droidpy.next.runtime.OfficialPythonPackageEnvironment
-import org.droidpy.next.runtime.OfficialPythonPackageManager
-import org.droidpy.next.runtime.PythonRuntimeServiceClient
-import org.droidpy.next.runtime.PythonRuntimeSession
+import org.droidpy.cpython.runtime.OfficialPythonPackageEnvironment
+import org.droidpy.cpython.runtime.OfficialPythonPackageManager
+import org.droidpy.cpython.runtime.PythonRuntimeServiceClient
+import org.droidpy.cpython.runtime.PythonRuntimeSession
 
 /**
  * App-facing entry point for the isolated Official ARM64 CPython runtime.
