@@ -35,7 +35,7 @@ import org.json.JSONObject
  * calls from the UI thread so a pending ServiceConnection callback can never deadlock it.
  * Only app-private paths and primitive Bundle payloads cross the Binder boundary.
  */
-internal class PythonRuntimeServiceClient(
+class PythonRuntimeServiceClient(
     context: Context,
     private val runtimePrefix: File,
     private val expectedMinorVersion: String

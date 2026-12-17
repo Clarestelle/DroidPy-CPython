@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_task_default_name">Python 背景工作</string>
+    <string name="background_task_notification_title">DroidPy 正在執行 Python</string>
+    <string name="background_task_channel_name">Python 背景執行</string>
+    <string name="background_task_channel_description">顯示 Python 背景工作執行狀態</string>
+</resources>

@@ -24,7 +24,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
-import org.droidpy.next.R
+import org.droidpy.cpython.android.R
 
 /**
  * Foreground-service and Binder boundary for the isolated Python process.

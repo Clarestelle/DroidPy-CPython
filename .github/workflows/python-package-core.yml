@@ -6,6 +6,9 @@ on:
     paths:
       - "snapshot/python-package-core/**"
       - "snapshot/official-cpython-core/**"
+      - "snapshot/official-cpython-android/**"
+      - "snapshot/app/build.gradle.kts"
+      - "snapshot/app/src/main/AndroidManifest.xml"
       - "snapshot/settings.gradle.kts"
       - "snapshot/build.gradle.kts"
       - "snapshot/gradle/**"
@@ -40,10 +43,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
-      - name: Run package-core and official CPython core tests
-        run: gradle -p snapshot --configure-on-demand :python-package-core:test :official-cpython-core:test --no-daemon
+      - name: Run package, CPython core and Android adapter checks
+        run: gradle -p snapshot --configure-on-demand :python-package-core:test :official-cpython-core:test :official-cpython-android:assembleDebug --no-daemon

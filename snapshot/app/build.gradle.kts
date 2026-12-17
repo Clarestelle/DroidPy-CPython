@@ -15,7 +15,6 @@ val betaVersionCode = betaVersionCodeFile.readText().trim().toIntOrNull()
 android {
     namespace = "org.droidpy.next"
     compileSdk = 35
-    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "org.droidpy.next"
@@ -30,11 +29,6 @@ android {
         // unused emulator ABIs into the APK.
         ndk {
             abiFilters += setOf("arm64-v8a")
-        }
-        externalNativeBuild {
-            cmake {
-                cppFlags += "-std=c++17"
-            }
         }
     }
 
@@ -84,13 +78,6 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -116,6 +103,7 @@ dependencies {
     implementation(project(":terminal-view"))
     implementation(project(":python-package-core"))
     implementation(project(":official-cpython-core"))
+    implementation(project(":official-cpython-android"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation(libs.androidx.webkit)
