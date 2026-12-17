@@ -2,7 +2,7 @@
 
 A standalone Gradle build for the Official ARM64 CPython components preserved from DroidPy 2.0.
 
-This repository separates the CPython implementation from the Termux-only DroidPy 2.0 host. The reusable modules are built from the repository root; the original DroidPy host snapshot remains under `snapshot/` for provenance and future integration work.
+The reusable CPython modules now live at the repository root and build independently of the original DroidPy application. The original host source context remains under `snapshot/` for provenance and future integration work.
 
 ## Modules
 
@@ -35,11 +35,11 @@ gradle --configure-on-demand \
 
 The same checks run in [GitHub Actions](https://github.com/sumengjin/DroidPy-CPython/actions/workflows/python-package-core.yml).
 
-Latest verified module build:
-- CI run #9: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50092538523)
-- Source commit at validation: `e828999dc1f174b2f3a75611432d39d3f6cc8f34`
+Latest verified standalone build:
+- CI run #11: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50093780750)
+- Validated source commit: `4059aa4a95f4607062e2dc7b9dda8c8c3cb53159`
 - Verified tasks: `:python-package-core:test`, `:official-cpython-core:test`, `:official-cpython-android:assembleDebug`
-- The Android AAR build compiled the ARM64 JNI CMake target and packaged the native library.
+- The Android AAR build compiled the ARM64 CMake target, compiled the Kotlin Android service/IPC layer and packaged the native JNI library.
 
 ## Host snapshot and remaining work
 

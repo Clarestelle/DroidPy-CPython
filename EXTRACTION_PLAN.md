@@ -3,12 +3,12 @@
 ## Current status — 2026-12-17
 
 - Preserved the original Official ARM64 CPython implementation from DroidPy 2.0, with source provenance recorded in this repository.
-- Created three independent root Gradle modules:
+- Created three standalone Gradle modules at the repository root:
   - `:python-package-core`: generic pip argument and staging helpers.
   - `:official-cpython-core`: CPython runtime/session/package manager, provisioning, archive verification, slot registry and JNI host.
   - `:official-cpython-android`: Android service/IPC, process policy, JNI C++ shim and ARM64 CMake build.
-- Moved the relevant source and unit tests into those modules. The modules are now buildable from the repository root; the original host app remains preserved under `snapshot/`.
-- CI #9 passed: [DroidPy-CPython Actions run 50092538523](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50092538523). It ran both JVM test suites and built the Android AAR, including the ARM64 CMake target.
+- Moved the corresponding source and unit tests out of the historical app snapshot. The root project builds these modules without configuring the old DroidPy app.
+- CI #11 passed: [DroidPy-CPython Actions run 50093780750](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50093780750). It ran both JVM test suites, compiled the Android Kotlin layer, built the ARM64 JNI CMake target and assembled the Android AAR.
 - DroidPy 2.0 was restored to its Termux-only runtime path in host commit `8e4e97167d3d9a2126397357712f05e0c7495a4e`; compile-fix commit `f256856d74bd549165dca0ba835ad1549effea2a`; host CI #1648 passed with Beta versionCode `21648` and Artifact ID `17130723076`.
 - **Not yet a drop-in SDK or fully independent app integration.** The original `EmbeddedTermuxBridge.kt` remains mixed in the host snapshot, and shared package transaction/registry code is still in that snapshot because it was used by both Termux and Official CPython.
 
