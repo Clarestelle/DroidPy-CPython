@@ -1,0 +1,53 @@
+name: Python Package Core
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "snapshot/python-package-core/**"
+      - "snapshot/settings.gradle.kts"
+      - "snapshot/build.gradle.kts"
+      - "snapshot/gradle/**"
+      - ".github/workflows/python-package-core.yml"
+  pull_request:
+    paths:
+      - "snapshot/python-package-core/**"
+      - "snapshot/settings.gradle.kts"
+      - "snapshot/build.gradle.kts"
+      - "snapshot/gradle/**"
+      - ".github/workflows/python-package-core.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-package-core-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Kotlin/JVM unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components required by the snapshot app
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Run package-core tests
+        run: gradle -p snapshot :python-package-core:test --no-daemon
