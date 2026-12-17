@@ -40,4 +40,5 @@ android {
 dependencies {
     implementation(project(":official-cpython-core"))
     implementation(libs.androidx.core.ktx)
+    testImplementation("junit:junit:4.13.2")
 }
