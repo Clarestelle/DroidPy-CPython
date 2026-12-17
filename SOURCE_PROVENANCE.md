@@ -19,7 +19,7 @@ The pre-implementation boundary is the parent of the first CPython JNI loading c
 - Official CPython Android instrumentation test.
 - Official CPython JNI C++ implementation and its CMake file.
 - Official CPython settings screen.
-- Complete host integration snapshots: `MainActivity.kt`, `EmbeddedTermuxBridge.kt`, `NativeSettingsHub.kt`, and `AndroidManifest.xml`.
+- Complete host source snapshots: `MainActivity.kt`, `EmbeddedTermuxBridge.kt`, `NativeSettingsHub.kt`, and `AndroidManifest.xml`.
 - Package-manager UI and Python asset snapshots: `NativePackageManagerScreen.kt`, `droidpy_native.py`, `droidpy_python.py`, and `test_droidpy_python.py`.
 - Relevant Gradle configuration, Android workflow, migration/compatibility documentation and verification scripts.
 
@@ -27,9 +27,9 @@ All source files are stored under `snapshot/` at their original DroidPy 2.0 path
 
 ## Important boundary notes
 
-Some captured files are mixed-responsibility files, not CPython-only files. In particular, `MainActivity.kt`, `EmbeddedTermuxBridge.kt`, `LongTaskService.kt`, `NativeSettingsHub.kt`, the manifest, Gradle configuration and Android workflow also contain DroidPy or Termux responsibilities. They are preserved as complete snapshots for reference; do not copy them wholesale into a future CPython module.
+Some captured files are mixed-responsibility files, not CPython-only files. In particular, `MainActivity.kt`, `EmbeddedTermuxBridge.kt`, `LongTaskService.kt`, `NativeSettingsHub.kt`, the manifest, Gradle configuration and Android workflow also contain DroidPy or Termux responsibilities. They are preserved as complete historical references; do not copy them wholesale into the standalone CPython modules.
 
-The shared package transaction, overlay and ownership code also serves or touches Termux. It is included to preserve the implementation context, not as a statement that all of it belongs in the future CPython module.
+The shared package transaction, overlay and ownership code also serves or touches Termux. It is included to preserve the original implementation context, not as a statement that all of it belongs in the standalone CPython modules.
 
 The Android ARM64 CPython native source is included. Downloaded runtime/toolchain binaries, signing keys, credentials, local build outputs and user runtime data are intentionally not included.
 
@@ -37,4 +37,4 @@ The Android ARM64 CPython native source is included. Downloaded runtime/toolchai
 
 CI #1643 passed all 20 workflow steps, including regression tests, pinned Termux ARM64 bootstrap verification, signed Beta APK build, APK package/version/signature verification and artifact upload. This validates the host snapshot commit's workflow, not an independent build of this preservation repository.
 
-This repository's first source capture is a preservation snapshot. It is not yet a standalone Gradle module, and no independent build claim is made.
+This repository's first source capture is a preservation snapshot. It is not yet a standalone Gradle module, and no independent build claim is made for that initial capture.
