@@ -160,7 +160,7 @@ class LongTaskService : Service() {
             return
         }
 
-        runtimeExecutor.execute {
+        submitLifecycleTask(replyTo, PythonRuntimeIpc.MESSAGE_INITIALIZED, requestId) {
             try {
                 val host = runtimeHost ?: OfficialPythonRuntimeHost(filesDir).also { runtimeHost = it }
                 val version = host.initialize(File(prefixPath), expectedVersion)
@@ -425,7 +425,7 @@ class LongTaskService : Service() {
     private fun handleClose(request: Message) {
         val replyTo = request.replyTo ?: return
         val requestId = request.data.getString(PythonRuntimeIpc.KEY_REQUEST_ID).orEmpty()
-        runtimeExecutor.execute {
+        submitLifecycleTask(replyTo, PythonRuntimeIpc.MESSAGE_CLOSED, requestId) {
             try {
                 runtimeHost?.close()
                 runtimeHost = null
@@ -439,6 +439,24 @@ class LongTaskService : Service() {
                 }
             }
         }
+    }
+
+    private fun submitLifecycleTask(
+        replyTo: Messenger,
+        responseWhat: Int,
+        requestId: String,
+        task: () -> Unit
+    ) {
+        RuntimeTaskSubmissionPolicy.submit(
+            executor = runtimeExecutor,
+            task = task,
+            onRejected = {
+                sendReply(replyTo, responseWhat, requestId) {
+                    putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                    putString(PythonRuntimeIpc.KEY_ERROR, "Python service is shutting down")
+                }
+            }
+        )
     }
 
     private fun sendReply(
