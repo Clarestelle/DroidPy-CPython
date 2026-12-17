@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DroidPy"
-include(":app", ":terminal-view")
+include(":app", ":terminal-view", ":python-package-core")

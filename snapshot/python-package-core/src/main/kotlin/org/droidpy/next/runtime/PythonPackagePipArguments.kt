@@ -8,7 +8,7 @@ import java.io.File
  * This object deliberately has no dependency on an Official CPython session or a Termux
  * process executor. Runtime-specific package managers own execution and environment setup.
  */
-internal object PythonPackagePipArguments {
+object PythonPackagePipArguments {
     private const val PYPI_INDEX_URL = "https://pypi.org/simple"
     private val PACKAGE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
     private val PACKAGE_REQUIREMENT = Regex(
