@@ -11,7 +11,7 @@ import java.nio.file.Files
  * succeeds. The UI process talks to this host through Messenger and must never create
  * OfficialPythonRuntimeJni directly.
  */
-internal class OfficialPythonRuntimeHost(
+class OfficialPythonRuntimeHost(
     filesRoot: File
 ) : Closeable {
     private val privateRoot = filesRoot.canonicalFile
