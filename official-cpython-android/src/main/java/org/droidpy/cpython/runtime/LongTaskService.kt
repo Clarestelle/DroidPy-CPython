@@ -492,20 +492,15 @@ class LongTaskService : Service() {
         requestId: String,
         task: () -> Unit
     ) {
-        RuntimeTaskSubmissionPolicy.submit(
+        RuntimeControlTaskPolicy.submit(
             executor = controlExecutor,
-            task = {
-                controlLifecycleLock.readLock().lock()
-                try {
-                    check(acceptingControls) { "Python runtime is closing" }
-                    task()
-                } catch (error: Exception) {
-                    sendReply(replyTo, responseWhat, requestId) {
-                        putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
-                        putString(PythonRuntimeIpc.KEY_ERROR, error.message ?: "Python control request failed")
-                    }
-                } finally {
-                    controlLifecycleLock.readLock().unlock()
+            lifecycleLock = controlLifecycleLock,
+            isAccepting = { acceptingControls },
+            task = task,
+            onFailure = { error ->
+                sendReply(replyTo, responseWhat, requestId) {
+                    putBoolean(PythonRuntimeIpc.KEY_ACCEPTED, false)
+                    putString(PythonRuntimeIpc.KEY_ERROR, error.message ?: "Python control request failed")
                 }
             },
             onRejected = {
