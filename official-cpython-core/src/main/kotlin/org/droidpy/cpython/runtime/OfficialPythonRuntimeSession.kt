@@ -1,6 +1,5 @@
 package org.droidpy.cpython.runtime
 
-import java.io.Closeable
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
