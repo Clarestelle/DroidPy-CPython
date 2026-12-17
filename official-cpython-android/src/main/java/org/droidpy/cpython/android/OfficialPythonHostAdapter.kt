@@ -151,7 +151,7 @@ class OfficialPythonHostAdapter(
         onOutput: (String) -> Unit
     ): Int = packageManager.installToStaging(
         packageName = packageName,
-        stagingDirectory = stagingDirectory,
+        stagingDirectory = resolvePrivateStagingDirectory(stagingDirectory),
         upgrade = upgrade,
         trustedHost = trustedHost,
         preferBinary = preferBinary,
@@ -176,7 +176,7 @@ class OfficialPythonHostAdapter(
         onOutput: (String) -> Unit
     ): Int = packageManager.upgradeAllToStaging(
         packageNames = packageNames,
-        stagingDirectory = stagingDirectory,
+        stagingDirectory = resolvePrivateStagingDirectory(stagingDirectory),
         trustedHost = trustedHost,
         onOutput = onOutput
     )
@@ -191,6 +191,18 @@ class OfficialPythonHostAdapter(
 
     override fun close() {
         session.close()
+    }
+
+    private fun resolvePrivateStagingDirectory(candidate: File): File {
+        require(!Files.isSymbolicLink(candidate.toPath())) {
+            "Official CPython staging directory cannot be a symbolic link"
+        }
+        val canonical = candidate.canonicalFile
+        require(canonical != privateRoot &&
+            canonical.toPath().startsWith(privateRoot.toPath())) {
+            "Official CPython staging directory must remain inside app-private storage"
+        }
+        return canonical
     }
 
     private fun resolvePrivateDirectory(
