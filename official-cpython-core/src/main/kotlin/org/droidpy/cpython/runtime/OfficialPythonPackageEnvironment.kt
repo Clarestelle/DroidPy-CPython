@@ -41,7 +41,7 @@ class OfficialPythonPackageEnvironment(
                 purelib = sysconfig.get_path("purelib")
                 if purelib not in sys.path:
                     sys.path.insert(0, purelib)
-                print("DROIDPY_PURELIB=" + purelib)
+                print("CPYTHON_PURELIB=" + purelib)
             """.trimIndent(),
             workingDirectory = workingDirectory,
             onOutput = { purelibOutput.append(it) }
@@ -93,10 +93,10 @@ class OfficialPythonPackageEnvironment(
                     sys.path.insert(0, purelib)
                 importlib.invalidate_caches()
                 if importlib.util.find_spec("pip") is None:
-                    print("DROIDPY_PIP_MISSING")
+                    print("CPYTHON_PIP_MISSING")
                 else:
                     import pip
-                    print("DROIDPY_PIP_VERSION=" + pip.__version__)
+                    print("CPYTHON_PIP_VERSION=" + pip.__version__)
             """.trimIndent(),
             workingDirectory = workingDirectory,
             onOutput = { output.append(it) }
@@ -116,8 +116,8 @@ class OfficialPythonPackageEnvironment(
     }
 
     private companion object {
-        const val PURELIB_MARKER = "DROIDPY_PURELIB="
-        const val PIP_VERSION_MARKER = "DROIDPY_PIP_VERSION="
-        const val PIP_MISSING_MARKER = "DROIDPY_PIP_MISSING"
+        const val PURELIB_MARKER = "CPYTHON_PURELIB="
+        const val PIP_VERSION_MARKER = "CPYTHON_PIP_VERSION="
+        const val PIP_MISSING_MARKER = "CPYTHON_PIP_MISSING"
     }
 }

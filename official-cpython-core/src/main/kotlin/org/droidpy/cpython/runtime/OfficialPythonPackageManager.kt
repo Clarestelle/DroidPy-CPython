@@ -156,32 +156,32 @@ class OfficialPythonPackageManager(
                 import json
                 import sys
 
-                _droidpy_package_path = $pathLiteral
-                if _droidpy_package_path not in sys.path:
-                    sys.path.insert(0, _droidpy_package_path)
+                _runtime_package_path = $pathLiteral
+                if _runtime_package_path not in sys.path:
+                    sys.path.insert(0, _runtime_package_path)
 
-                _droidpy_packages = []
-                for _droidpy_distribution in importlib.metadata.distributions(
-                    path=[_droidpy_package_path]
+                _runtime_packages = []
+                for _runtime_distribution in importlib.metadata.distributions(
+                    path=[_runtime_package_path]
                 ):
                     try:
-                        _droidpy_name = _droidpy_distribution.metadata.get("Name")
-                        _droidpy_version = _droidpy_distribution.version
-                        if _droidpy_name and _droidpy_version:
-                            _droidpy_packages.append({
-                                "name": str(_droidpy_name),
-                                "version": str(_droidpy_version)
+                        _runtime_name = _runtime_distribution.metadata.get("Name")
+                        _runtime_version = _runtime_distribution.version
+                        if _runtime_name and _runtime_version:
+                            _runtime_packages.append({
+                                "name": str(_runtime_name),
+                                "version": str(_runtime_version)
                             })
                     except Exception:
                         continue
 
-                _droidpy_packages.sort(
+                _runtime_packages.sort(
                     key=lambda item: item["name"].casefold()
                 )
                 print(
-                    "DROIDPY_PACKAGE_INVENTORY="
+                    "CPYTHON_PACKAGE_INVENTORY="
                     + json.dumps(
-                        _droidpy_packages,
+                        _runtime_packages,
                         ensure_ascii=True,
                         separators=(",", ":")
                     )
@@ -250,7 +250,7 @@ class OfficialPythonPackageManager(
             }.sortedBy { it.name.lowercase() }
         }
 
-        private const val INSTALLED_INVENTORY_MARKER = "DROIDPY_PACKAGE_INVENTORY="
+        private const val INSTALLED_INVENTORY_MARKER = "CPYTHON_PACKAGE_INVENTORY="
 
         private fun parsePackageArray(output: String): JSONArray {
             val start = output.indexOf('[')

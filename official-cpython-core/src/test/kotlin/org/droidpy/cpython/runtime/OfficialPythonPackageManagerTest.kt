@@ -183,7 +183,7 @@ class OfficialPythonPackageManagerTest {
             assertTrue(source.contains("import importlib.metadata"))
             assertTrue(source.contains(overlay.canonicalPath))
             assertTrue(source.contains("importlib.metadata.distributions"))
-            assertTrue(source.contains("DROIDPY_PACKAGE_INVENTORY="))
+            assertTrue(source.contains("CPYTHON_PACKAGE_INVENTORY="))
             assertFalse(source.contains("pip list"))
             assertFalse(source.contains("--format=json"))
         } finally {
@@ -195,7 +195,7 @@ class OfficialPythonPackageManagerTest {
     fun parsesMetadataInventoryMarkerAndPackageVersions() {
         val packages = OfficialPythonPackageManager.parseInstalledPackageInventory(
             """startup output
-            DROIDPY_PACKAGE_INVENTORY=[{"name":"HTTPX","version":"0.28.1"},{"name":"idna","version":"3.10"}]
+            CPYTHON_PACKAGE_INVENTORY=[{"name":"HTTPX","version":"0.28.1"},{"name":"idna","version":"3.10"}]
             """.trimIndent()
         )
 

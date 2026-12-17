@@ -22,8 +22,8 @@ class OfficialPythonPackageEnvironmentTest {
             initializeRuntime = { "3.14.11" },
             executeCode = { source ->
                 val response = when (++probeCount) {
-                    1 -> "DROIDPY_PURELIB=${purelib.absolutePath}\n"
-                    2 -> "DROIDPY_PIP_VERSION=26.3.1\n"
+                    1 -> "CPYTHON_PURELIB=${purelib.absolutePath}\n"
+                    2 -> "CPYTHON_PIP_VERSION=26.3.1\n"
                     else -> error("Unexpected extra runtime probe")
                 }
                 val port = extractPort(source)
