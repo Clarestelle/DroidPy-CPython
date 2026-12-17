@@ -35,7 +35,11 @@ class OfficialPythonHostAdapter(
     private val privateRoot = appContext.filesDir.canonicalFile
 
     private val runtimePrefix = resolvePrivateDirectory(runtimePrefix, "runtime prefix")
-    private val workingDirectory = resolvePrivateDirectory(workingDirectory, "working directory")
+    private val workingDirectory = resolvePrivateDirectory(
+        workingDirectory,
+        "working directory",
+        allowPrivateRoot = true
+    )
     private val packageDirectory = resolvePrivateDirectory(packageDirectory, "package directory")
 
     val session: PythonRuntimeSession
@@ -93,12 +97,17 @@ class OfficialPythonHostAdapter(
         session.close()
     }
 
-    private fun resolvePrivateDirectory(candidate: File, label: String): File {
+    private fun resolvePrivateDirectory(
+        candidate: File,
+        label: String,
+        allowPrivateRoot: Boolean = false
+    ): File {
         require(!Files.isSymbolicLink(candidate.toPath())) {
             "Official CPython $label cannot be a symbolic link"
         }
         val canonical = candidate.canonicalFile
-        require(canonical != privateRoot && canonical.toPath().startsWith(privateRoot.toPath())) {
+        require((allowPrivateRoot || canonical != privateRoot) &&
+            canonical.toPath().startsWith(privateRoot.toPath())) {
             "Official CPython $label must remain inside app-private storage"
         }
         return canonical
