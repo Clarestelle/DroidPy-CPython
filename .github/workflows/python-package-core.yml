@@ -10,6 +10,7 @@ on:
       - "settings.gradle.kts"
       - "build.gradle.kts"
       - "gradle/**"
+      - "gradle.properties"
       - "snapshot/settings.gradle.kts"
       - "snapshot/app/build.gradle.kts"
       - ".github/workflows/python-package-core.yml"
