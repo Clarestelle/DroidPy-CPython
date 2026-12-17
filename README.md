@@ -2,7 +2,7 @@
 
 A standalone Gradle build for the Official ARM64 CPython components preserved from DroidPy 2.0.
 
-The reusable CPython modules live at the repository root and build independently of the original DroidPy application. The original host source context remains under `snapshot/` for provenance and future integration work.
+The CPython modules live at the repository root and build independently of the DroidPy application. The original host source context remains under `snapshot/` for historical provenance only; reintegration into DroidPy 2.0 is not a project goal.
 
 ## Modules
 
@@ -16,7 +16,7 @@ The Android module packages the JNI bridge, not a preinstalled Python runtime. R
 
 ## App-facing API
 
-Use `org.droidpy.cpython.android.OfficialPythonHostAdapter` as the host application's entry point. The adapter owns the Binder-backed session and runtime-specific package manager. The host should call the adapter facade rather than accessing implementation-level session, service-client, or package-manager classes.
+Use `org.droidpy.cpython.android.OfficialPythonHostAdapter` as the Android application's entry point for this standalone CPython runtime. The adapter owns the Binder-backed session and runtime-specific package manager. The host should call the adapter facade rather than accessing implementation-level session, service-client, or package-manager classes.
 
 ```kotlin
 val adapter = OfficialPythonHostAdapter(
@@ -69,6 +69,7 @@ Run from the repository root:
 gradle --configure-on-demand \
   :python-package-core:test \
   :official-cpython-core:test \
+  :official-cpython-android:testDebugUnitTest \
   :official-cpython-android:assembleDebug \
   --no-daemon
 ```
@@ -76,14 +77,13 @@ gradle --configure-on-demand \
 The same checks run in [GitHub Actions](https://github.com/sumengjin/DroidPy-CPython/actions/workflows/python-package-core.yml).
 
 Latest verified standalone build:
-- CI run #19: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50151236541)
-- Validated source commit: `de96c7590aee354883120bf66cbd1687a52c3cd8`
-- The run completed both JVM test suites, Android Kotlin compilation, ARM64 CMake JNI compilation and Android AAR assembly.
-- CI #18 also passed at `4f380e5c2b7991e6b40c5d8b8743b67eeebcf51b`, validating the namespace-and-path move.
+- CI run #34: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50170182111)
+- Validated source commit: `f0dd15eb3b82c8a68919ba41bcd2160fce8bbe73`
+- The run completed `:python-package-core:test`, `:official-cpython-core:test`, `:official-cpython-android:testDebugUnitTest` and `:official-cpython-android:assembleDebug`.
 
-## Host snapshot and remaining work
+## Historical host snapshot
 
-`snapshot/` preserves the original DroidPy 2.0 integration context. It is not part of the root Gradle build. In particular, `EmbeddedTermuxBridge.kt` still contains mixed Termux/Official-CPython host responsibilities, and shared package transaction/registry code remains in the host snapshot because it served both runtimes. UI/settings integration and consuming-host integration coverage still need separate work before this can be treated as a drop-in SDK for another app.
+`snapshot/` preserves the original DroidPy 2.0 source context, including mixed Termux and Official-CPython responsibilities. It is excluded from the root Gradle build and retained for provenance and historical reference; it is not an active integration target. The standalone CPython modules are maintained independently, and no DroidPy UI/settings migration, bridge extraction or consuming-host SDK roadmap is planned here.
 
 The source snapshot was captured from:
 - Source repository: https://github.com/sumengjin/DroidPy-2.0
@@ -91,4 +91,4 @@ The source snapshot was captured from:
 
 DroidPy 2.0 has since been restored to its Termux-only runtime path. Removing Official CPython from that host did not remove Android `arm64-v8a` or Termux ARM64 support.
 
-See [EXTRACTION_PLAN.md](EXTRACTION_PLAN.md) and [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md) for ownership boundaries and source history.
+See [EXTRACTION_PLAN.md](EXTRACTION_PLAN.md) and [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md) for project boundaries and source history.
