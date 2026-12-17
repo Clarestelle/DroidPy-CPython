@@ -55,10 +55,11 @@ gradle --configure-on-demand \
 The same checks run in [GitHub Actions](https://github.com/sumengjin/DroidPy-CPython/actions/workflows/python-package-core.yml).
 
 Latest verified standalone build:
-- CI run #11: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50093780750)
-- Validated source commit: `4059aa4a95f4607062e2dc7b9dda8c8c3cb53159`
+- CI run #18: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50101778509)
+- Validated source commit: `4f380e5c2b7991e6b40c5d8b8743b67eeebcf51b`
 - Verified tasks: `:python-package-core:test`, `:official-cpython-core:test`, `:official-cpython-android:assembleDebug`
-- The Android AAR build compiled the ARM64 CMake target, compiled the Kotlin Android service/IPC layer and packaged the native JNI library.
+- The run completed all workflow steps successfully, including both JVM test suites, the Android Kotlin service/IPC compilation, the ARM64 CMake JNI target and AAR assembly.
+- Earlier namespace-only CI run #16 also passed at `409c521988563916c8f52f290c9743d134f9ab4e`; the intermediate path-move run #17 was cancelled and is superseded by successful run #18.
 
 ## Host snapshot and remaining work
 
