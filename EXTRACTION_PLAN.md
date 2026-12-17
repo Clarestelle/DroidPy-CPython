@@ -4,6 +4,7 @@
 
 - Preserved the original Official ARM64 CPython implementation from DroidPy 2.0, with source provenance recorded in this repository.
 - Created three standalone Gradle modules at the repository root:
+- Added `OfficialPythonHostAdapter` as the app-facing Android entry point; it composes the Binder-backed session, pip bootstrap and one runtime-specific package directory without exposing JNI or Termux/shared package paths to the host app.
   - `:python-package-core`: generic pip argument and staging helpers.
   - `:official-cpython-core`: CPython runtime/session/package manager, provisioning, archive verification, slot registry and JNI host.
   - `:official-cpython-android`: Android service/IPC, process policy, JNI C++ shim and ARM64 CMake build.
