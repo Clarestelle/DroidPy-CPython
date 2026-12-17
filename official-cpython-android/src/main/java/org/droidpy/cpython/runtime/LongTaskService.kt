@@ -131,9 +131,16 @@ class LongTaskService : Service() {
     override fun onBind(intent: Intent?): IBinder = incomingMessenger.binder
 
     override fun onDestroy() {
-        runtimeHost?.close()
-        runtimeHost = null
-        runtimeExecutor.shutdownNow()
+        activeExecutionCancelled.get()?.set(true)
+        RuntimeTaskSubmissionPolicy.submit(
+            executor = runtimeExecutor,
+            task = {
+                runCatching { runtimeHost?.close() }
+                runtimeHost = null
+            },
+            onRejected = { }
+        )
+        runtimeExecutor.shutdown()
         super.onDestroy()
     }
 
