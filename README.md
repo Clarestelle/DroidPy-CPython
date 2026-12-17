@@ -9,7 +9,7 @@ This repository exists so the Official CPython implementation can be removed fro
 - Source repository: https://github.com/sumengjin/DroidPy-2.0
 - Snapshot commit: `0cffb6222d751f2cead81df0b0cafc6d7b0ef5ca`
 - Snapshot CI: [Android Build #1643](https://github.com/sumengjin/DroidPy-2.0/actions/runs/50075445810) — completed successfully.
-- Pre-Official-CPython implementation baseline: `aa51d647390d25fd0588cb6bc1199315113f5667` (2026-12-12). The migration design note existed earlier, but the first CPython JNI implementation landed after this baseline.
+- Pre-Official-CPython project baseline: `a401f801aacd398dd96c5af9ae500db75d5fa5a7` (2026-12-09). This is the clean pre-migration reference; later non-CPython Termux improvements are to be preserved selectively during removal.
 
 ## Preservation rules
 
