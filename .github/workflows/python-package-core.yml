@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   test:
-    name: Kotlin/JVM unit tests
+    name: Standalone Kotlin/JVM core tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -40,21 +40,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Accept Android SDK licenses and install compile platform
-        shell: bash
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          test -x "$SDKMANAGER"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
-      - name: Run package-core tests
-        run: gradle -p snapshot :python-package-core:test :official-cpython-core:test --no-daemon
+      - name: Run package-core and official CPython core tests
+        run: gradle -p snapshot --configure-on-demand :python-package-core:test :official-cpython-core:test --no-daemon
