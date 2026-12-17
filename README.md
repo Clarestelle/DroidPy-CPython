@@ -54,6 +54,8 @@ adapter.close()
 
 The example assumes the runtime has already been installed into `installedRuntimePrefix`, the script exists, and all blocking calls run off the main thread. The package manager writes only to the supplied runtime-specific package directory; this API does not accept Termux or shared-runtime package paths.
 
+**Foreground-service launch requirement:** On Android 12 (API 31) and later, when the host targets API 31 or later, initialize the adapter while the host app is visible to the user (for example, in response to a user action from a foreground Activity). The adapter starts a foreground service during initialization; starting that service from the background can throw `ForegroundServiceStartNotAllowedException` unless the host qualifies for a documented Android exemption. Dispatch the blocking initialization to a worker thread without postponing the service start until the app has moved to the background.
+
 ## Build and test
 
 Requirements:

@@ -23,4 +23,6 @@ The consuming app should not construct the service client, access JNI classes, o
 
 Call `initialize()` from a worker thread; Binder-backed session operations must not block the Android main thread. Keep the adapter for the lifetime of the session and call `close()` when the host no longer needs it.
 
-The library manifest contributes the isolated `:python` service declaration. The consuming app must merge the library manifest and retain the required foreground-service permissions for its target Android version.
+On Android 12 (API 31) and later, when the consuming app targets API 31 or later, call `initialize()` while the app is visible to the user (for example, in response to a user action from a foreground Activity). Initialization starts a foreground service, and a background launch can throw `ForegroundServiceStartNotAllowedException` unless the app qualifies for a documented Android exemption. Start initialization from the visible interaction, then perform its blocking work on a worker thread.
+
+The library manifest contributes the isolated `:python` service declaration and its foreground-service permissions. The consuming app must merge the library manifest and must not remove the required permissions or service type from the merged manifest.
