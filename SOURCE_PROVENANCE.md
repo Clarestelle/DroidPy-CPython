@@ -20,6 +20,7 @@ The pre-implementation boundary is the parent of the first CPython JNI loading c
 - Official CPython JNI C++ implementation and its CMake file.
 - Official CPython settings screen.
 - Complete host integration snapshots: `MainActivity.kt`, `EmbeddedTermuxBridge.kt`, `NativeSettingsHub.kt`, and `AndroidManifest.xml`.
+- Package-manager UI and Python asset snapshots: `NativePackageManagerScreen.kt`, `droidpy_native.py`, `droidpy_python.py`, and `test_droidpy_python.py`.
 - Relevant Gradle configuration, Android workflow, migration/compatibility documentation and verification scripts.
 
 All source files are stored under `snapshot/` at their original DroidPy 2.0 paths.
