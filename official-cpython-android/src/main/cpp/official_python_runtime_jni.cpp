@@ -2,7 +2,6 @@
 #include <dlfcn.h>
 #include <sys/stat.h>
 #include <limits.h>
-#include <unistd.h>
 #include <dirent.h>
 
 #include <algorithm>
