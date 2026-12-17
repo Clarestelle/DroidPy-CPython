@@ -1,0 +1,250 @@
+name: Android Build
+# A single push runs regression tests before building the signed Beta APK.
+# No pull_request trigger: avoids duplicate full workflows for the same branch commit.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "terminal-view/**"
+      - "gradle/**"
+      - "build.gradle*"
+      - "settings.gradle*"
+      - "gradle.properties"
+      - "gradlew"
+      - "gradlew.bat"
+      - "scripts/**"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/package-compat.yml"
+  workflow_dispatch:
+
+concurrency:
+  # The Beta version counter is shared by every APK build, so allocation is global.
+  group: droidpy-beta-apk-version-allocation
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-beta:
+    name: Validate, test and build signed Beta APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Allocate the next unique Beta versionCode
+        id: allocate-beta-version
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git rebase origin/main
+
+          VERSION_FILE="versioning/beta-version-code.txt"
+          test -s "$VERSION_FILE"
+          CURRENT_VERSION_CODE="$(tr -d '[:space:]' < "$VERSION_FILE")"
+          if ! [[ "$CURRENT_VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid persisted Beta versionCode: $CURRENT_VERSION_CODE"
+            exit 1
+          fi
+
+          # A rerun of the same Actions run must reuse its original versionCode.
+          # A genuinely new run receives exactly one increment.
+          RUN_ID="${GITHUB_RUN_ID:?Missing GitHub Actions run id}"
+          EXISTING_VERSION_CODE="$(
+            git log origin/main --format=%s |
+              awk -v run_id="$RUN_ID" '
+                $0 ~ "^ci: allocate Beta versionCode [0-9]+ for run " run_id "$" {
+                  sub(/^ci: allocate Beta versionCode /, "")
+                  sub(" for run " run_id "$", "")
+                  print
+                  exit
+                }
+              '
+          )"
+
+          if [[ "$EXISTING_VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            NEXT_VERSION_CODE="$EXISTING_VERSION_CODE"
+            echo "Reusing Beta versionCode=$NEXT_VERSION_CODE for rerun of Actions run $RUN_ID"
+          else
+            NEXT_VERSION_CODE=$((CURRENT_VERSION_CODE + 1))
+            if [ "$NEXT_VERSION_CODE" -gt 2100000000 ]; then
+              echo "::error::Beta versionCode exceeds Android supported range"
+              exit 1
+            fi
+
+            printf '%s\n' "$NEXT_VERSION_CODE" > "$VERSION_FILE"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$VERSION_FILE"
+            git commit -m "ci: allocate Beta versionCode $NEXT_VERSION_CODE for run $RUN_ID"
+            git push origin HEAD:main
+            echo "Allocated new Beta versionCode=$NEXT_VERSION_CODE for Actions run $RUN_ID"
+          fi
+          echo "version_code=$NEXT_VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The action's default "tools" package is obsolete and no longer exists.
+          packages: "platform-tools"
+
+      - name: Install Android NDK and CMake
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Install crawler integration-test dependencies
+        run: python3 -m pip install --disable-pip-version-check "httpx==0.28.1" "aiohttp==3.14.5" "Scrapy==2.19.0" "curl-cffi==0.17.1"
+
+      - name: Validate crawler monitor Python tests
+        run: |
+          python3 -m py_compile app/src/main/assets/python/droidpy_crawler_monitor.py
+          python3 -c "import ast; from pathlib import Path; ast.parse(Path('app/src/main/assets/python/droidpy_python.py').read_text(encoding='utf-8'))"
+          PYTHONPATH=app/src/main/assets/python python3 -m unittest discover -s app/src/test/python -v
+
+      - name: Validate real HTTPX sync and async integration
+        env:
+          DROIDPY_CRAWLER_MONITOR: "1"
+        run: |
+          PYTHONPATH=app/src/main/assets/python python3 -m py_compile app/src/main/assets/examples/DroidPy_HTTPX_診斷測試.py
+          PYTHONPATH=app/src/main/assets/python python3 app/src/main/assets/examples/DroidPy_HTTPX_診斷測試.py
+
+      - name: Validate official CPython Android ARM64 artifact (staging only)
+        run: bash scripts/verify_official_cpython_android.sh
+
+      - name: Compile ARM64 CPython instrumentation test APKs
+        run: |
+          set -euo pipefail
+          PREFIX="${RUNNER_TEMP}/droidpy-official-cpython-3.14.11/prefix"
+          test -f "${PREFIX}/lib/libpython3.14.so"
+          gradle --no-daemon :app:assembleBetaDebug :app:assembleBetaDebugAndroidTest
+          test -s app/build/outputs/apk/beta/debug/app-beta-debug.apk
+          test -s app/build/outputs/apk/androidTest/beta/debug/app-beta-debug-androidTest.apk
+          echo "Instrumentation APKs compiled. Device execution is intentionally not claimed on this x86_64 build runner."
+
+      - name: Run Stable and Beta regression tests
+        run: gradle --no-daemon :app:testStableReleaseUnitTest :app:testBetaReleaseUnitTest :terminal-view:testReleaseUnitTest --stacktrace
+      - name: Preserve JVM test reports for failure diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DroidPy-JVM-Test-Reports-${{ github.run_number }}
+          path: |
+            app/build/test-results/**/*.xml
+            app/build/reports/tests/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Download and verify pinned official Termux ARM64 bootstrap
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          TERMUX_BOOTSTRAP_TAG="bootstrap-2026.12.13-r1+apt.android-7"
+          TERMUX_BOOTSTRAP_SHA256="0a8e54d74183e906585d81e00fb12366b0ded42deb1ff19d43ca3250cb5d1639"
+          TERMUX_BOOTSTRAP_URL="https://github.com/termux/termux-packages/releases/download/bootstrap-2026.12.13-r1%2Bapt.android-7/bootstrap-aarch64.zip"
+          BOOTSTRAP_FILE="app/src/main/assets/bootstrap-aarch64.zip"
+          curl --fail --location --retry 3 --retry-all-errors "$TERMUX_BOOTSTRAP_URL" --output "$BOOTSTRAP_FILE"
+          test -s "$BOOTSTRAP_FILE"
+          echo "$TERMUX_BOOTSTRAP_SHA256  $BOOTSTRAP_FILE" | sha256sum --check --strict -
+          unzip -t "$BOOTSTRAP_FILE" >/dev/null
+          unzip -Z1 "$BOOTSTRAP_FILE" | grep -Fxq "SYMLINKS.txt"
+
+      - name: Remove optional bootstrap test-only binaries
+        run: |
+          set -euo pipefail
+          BOOTSTRAP=app/src/main/assets/bootstrap-aarch64.zip
+          if unzip -Z1 "$BOOTSTRAP" | grep -q '^libexec/installed-tests/'; then
+            zip -q -d "$BOOTSTRAP" 'libexec/installed-tests/*'
+          fi
+          if unzip -Z1 "$BOOTSTRAP" | grep -q '^libexec/installed-tests/'; then
+            echo "::error::Bootstrap test binaries were not fully removed"
+            exit 1
+          fi
+          ls -lh "$BOOTSTRAP"
+
+      - name: Restore and verify DroidPy signing key
+        env:
+          CUSTOM_KS_B64: ${{ secrets.DROIDPY_KEYSTORE_BASE64 }}
+          CUSTOM_STORE_PASS: ${{ secrets.DROIDPY_STORE_PASSWORD }}
+          CUSTOM_KEY_ALIAS: ${{ secrets.DROIDPY_KEY_ALIAS }}
+          CUSTOM_KEY_PASS: ${{ secrets.DROIDPY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in CUSTOM_KS_B64 CUSTOM_STORE_PASS CUSTOM_KEY_ALIAS CUSTOM_KEY_PASS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::缺少受保護的 DroidPy 簽名 Secret：$name。"
+              exit 1
+            fi
+          done
+          printf '%s' "$CUSTOM_KS_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/droidpy-release.keystore"
+          test -s "$RUNNER_TEMP/droidpy-release.keystore"
+          ACTUAL_KS_SHA=$(sha256sum "$RUNNER_TEMP/droidpy-release.keystore" | awk '{print toupper($1)}')
+          EXPECTED_KS_SHA="3903E150AEA971525F4912C67FFAE57F0E18E85759456C78A349C7C78B35B280"
+          if [ "$ACTUAL_KS_SHA" != "$EXPECTED_KS_SHA" ]; then
+            echo "::error::簽名金鑰庫指紋不符合已核准的 DroidPy 新簽名套件，停止建置。"
+            exit 1
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/droidpy-release.keystore" -storepass "$CUSTOM_STORE_PASS" -alias "$CUSTOM_KEY_ALIAS" >/dev/null
+          CERT_SHA=$(keytool -exportcert -keystore "$RUNNER_TEMP/droidpy-release.keystore" -storepass "$CUSTOM_STORE_PASS" -alias "$CUSTOM_KEY_ALIAS" | sha256sum | awk '{print toupper($1)}')
+          EXPECTED_CERT_SHA="353F581792A659420EAF1E8EC278E7F5F78C8B13F767EA0A9E3DDEA682AEB818"
+          if [ "$CERT_SHA" != "$EXPECTED_CERT_SHA" ]; then
+            echo "::error::簽名憑證不符合核准的 DroidPy 新憑證，停止建置。"
+            exit 1
+          fi
+          {
+            echo "DROIDPY_STORE_FILE=$RUNNER_TEMP/droidpy-release.keystore"
+            echo "DROIDPY_STORE_PASSWORD=$CUSTOM_STORE_PASS"
+            echo "DROIDPY_KEY_ALIAS=$CUSTOM_KEY_ALIAS"
+            echo "DROIDPY_KEY_PASSWORD=$CUSTOM_KEY_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed Beta APK
+        run: gradle --no-daemon :app:assembleBetaRelease
+
+      - name: Verify Beta APK package, allocated versionCode and signature
+        env:
+          EXPECTED_BETA_VERSION_CODE: ${{ steps.allocate-beta-version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner -perm -u+x | sort -V | tail -n1)
+          AAPT=$(find "$SDK_ROOT/build-tools" -type f -name aapt -perm -u+x | sort -V | tail -n1)
+          test -n "$APKSIGNER"
+          test -n "$AAPT"
+          test "$(tr -d '[:space:]' < versioning/beta-version-code.txt)" = "$EXPECTED_BETA_VERSION_CODE"
+          mkdir -p release-apk
+          variant=beta
+          APK=$(find "app/build/outputs/apk/$variant/release" -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          ACTUAL_CERT=$( "$APKSIGNER" verify --print-certs "$APK" 2>&1 | sed -nE 's/.*certificate SHA-256 digest: *([0-9A-Fa-f:]+).*/\1/ip' | head -n1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          test "$ACTUAL_CERT" = "353F581792A659420EAF1E8EC278E7F5F78C8B13F767EA0A9E3DDEA682AEB818"
+          BADGING=$("$AAPT" dump badging "$APK")
+          printf '%s\n' "$BADGING" | grep -F "package: name='org.droidpy.next.beta' versionCode='$EXPECTED_BETA_VERSION_CODE' versionName='2.0.0-Beta'"
+          cp "$APK" "release-apk/DroidPy-beta-arm64-2.0.0.apk"
+          echo "Beta APK package, allocated versionCode=$EXPECTED_BETA_VERSION_CODE and signature verified."
+
+      - name: Upload verified Beta APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DroidPy-Android-v2.0.0-r${{ github.run_number }}-a${{ github.run_attempt }}
+          path: release-apk/*.apk
+          if-no-files-found: error
+          retention-days: 90
