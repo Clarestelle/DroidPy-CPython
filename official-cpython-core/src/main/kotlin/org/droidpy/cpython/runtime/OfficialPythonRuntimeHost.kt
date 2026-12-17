@@ -8,7 +8,7 @@ import java.nio.file.Files
  * Owns one official CPython interpreter session in the current app process.
  *
  * The host validates the selected private runtime prefix and keeps the process-scoped JNI
- * interpreter behind a session contract. It has no dependency on a DroidPy Activity, service,
+ * interpreter behind a session contract. It has no dependency on an Android Activity, service,
  * Binder endpoint, or UI lifecycle.
  */
 class OfficialPythonRuntimeHost(
