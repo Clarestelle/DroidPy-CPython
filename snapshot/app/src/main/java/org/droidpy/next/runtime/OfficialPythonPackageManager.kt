@@ -189,12 +189,7 @@ internal class OfficialPythonPackageManager(
             if (trustedHost) addTrustedHosts(this)
         }
 
-        private const val PYPI_INDEX_URL = "https://pypi.org/simple"
         private val PACKAGE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
-        private val PACKAGE_REQUIREMENT = Regex(
-            "[A-Za-z0-9][A-Za-z0-9._+-]*(?:\\[[A-Za-z0-9._,-]+\\])?" +
-                "(?:===|==|~=|!=|<=|>=|<|>)?[A-Za-z0-9.*+!_-]*"
-        )
         private val PROTECTED_PACKAGES = setOf("pip", "setuptools", "wheel")
 
         /**
@@ -204,28 +199,10 @@ internal class OfficialPythonPackageManager(
         internal fun validateStagingDirectory(
             stagingDirectory: File,
             runtimeOverlay: File?
-        ): File {
-            require(!java.nio.file.Files.isSymbolicLink(stagingDirectory.toPath())) {
-                "Package staging directory cannot be a symbolic link"
-            }
-            require(stagingDirectory.isDirectory) {
-                "Package staging directory must already exist"
-            }
-            val staging = stagingDirectory.canonicalFile
-            val overlay = runtimeOverlay?.canonicalFile
-            if (overlay != null) {
-                val stagingPath = staging.toPath()
-                val overlayPath = overlay.toPath()
-                require(stagingPath != overlayPath &&
-                    !stagingPath.startsWith(overlayPath) &&
-                    !overlayPath.startsWith(stagingPath)
-                ) { "Package staging directory must be isolated from the runtime overlay" }
-            }
-            require(staging.listFiles().orEmpty().isEmpty()) {
-                "Package staging directory must be empty before pip installation"
-            }
-            return staging
-        }
+        ): File = PythonPackagePipArguments.validateStagingDirectory(
+            stagingDirectory,
+            runtimeOverlay
+        )
 
         internal fun buildInstallArguments(
             packageNames: List<String>,
@@ -233,31 +210,16 @@ internal class OfficialPythonPackageManager(
             trustedHost: Boolean,
             targetDirectory: File? = null,
             preferBinary: Boolean = false
-        ): List<String> {
-            require(packageNames.isNotEmpty()) { "At least one package is required" }
-            packageNames.forEach(::requireValidPackageRequirement)
-            return buildList {
-                add("install")
-                add("--no-cache-dir")
-                if (preferBinary) add("--prefer-binary")
-                add("--index-url")
-                add(PYPI_INDEX_URL)
-                if (upgrade) add("--upgrade")
-                if (trustedHost) addTrustedHosts(this)
-                targetDirectory?.canonicalFile?.let {
-                    addAll(listOf("--target", it.absolutePath))
-                }
-                addAll(packageNames)
-            }
-        }
+        ): List<String> = PythonPackagePipArguments.buildInstallArguments(
+            packageNames = packageNames,
+            upgrade = upgrade,
+            trustedHost = trustedHost,
+            targetDirectory = targetDirectory,
+            preferBinary = preferBinary
+        )
 
-        internal fun buildUninstallArguments(packageName: String): List<String> {
-            requireValidPackageName(packageName)
-            require(normalizePackageName(packageName) !in PROTECTED_PACKAGES) {
-                "Core pip tooling cannot be removed from the package manager"
-            }
-            return listOf("uninstall", "-y", packageName)
-        }
+        internal fun buildUninstallArguments(packageName: String): List<String> =
+            PythonPackagePipArguments.buildUninstallArguments(packageName)
 
         internal fun buildUpgradeAllArguments(
             packageNames: List<String>,
@@ -339,12 +301,6 @@ internal class OfficialPythonPackageManager(
 
         private fun requireValidPackageName(packageName: String) {
             require(PACKAGE_NAME.matches(packageName)) { "Invalid Python package name" }
-        }
-
-        private fun requireValidPackageRequirement(requirement: String) {
-            require(PACKAGE_REQUIREMENT.matches(requirement)) {
-                "Invalid Python package requirement"
-            }
         }
 
         private fun normalizePackageName(packageName: String): String =

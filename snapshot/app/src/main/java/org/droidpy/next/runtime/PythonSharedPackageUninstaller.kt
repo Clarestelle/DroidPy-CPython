@@ -13,7 +13,7 @@ internal class PythonSharedPackageUninstaller(
     )
 
     fun uninstall(packageName: String, environmentId: String): Result {
-        OfficialPythonPackageManager.buildUninstallArguments(packageName)
+        PythonPackagePipArguments.buildUninstallArguments(packageName)
         val normalizedName = packageName.lowercase().replace(Regex("[-_.]+"), "-")
         val ownedPackages = registry.packagesFor(environmentId)
             .filter { it.name == normalizedName }

@@ -31,7 +31,7 @@ internal class TermuxPythonPackageManager(
         preferBinary: Boolean,
         onOutput: (String) -> Unit
     ): Int {
-        val target = OfficialPythonPackageManager.validateStagingDirectory(
+        val target = PythonPackagePipArguments.validateStagingDirectory(
             stagingDirectory,
             runtimeSitePackages
         )
@@ -95,7 +95,7 @@ internal class TermuxPythonPackageManager(
         userBaseRoot: File,
         legacySitePackages: File
     ): Boolean {
-        OfficialPythonPackageManager.buildUninstallArguments(packageName)
+        PythonPackagePipArguments.buildUninstallArguments(packageName)
         val root = userBaseRoot.canonicalFile
         val site = legacySitePackages.canonicalFile
         require(site.toPath() != root.toPath() && site.toPath().startsWith(root.toPath())) {
@@ -144,7 +144,7 @@ internal class TermuxPythonPackageManager(
             trustedHost: Boolean,
             preferBinary: Boolean
         ): List<String> {
-            val arguments = OfficialPythonPackageManager.buildInstallArguments(
+            val arguments = PythonPackagePipArguments.buildInstallArguments(
                 packageNames = listOf(packageName),
                 upgrade = upgrade,
                 trustedHost = trustedHost,
