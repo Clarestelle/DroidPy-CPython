@@ -9,7 +9,7 @@ import java.io.File
  * workflows to run through an in-process test session or a Binder-backed Python service
  * without coupling package management to the JNI session implementation.
  */
-internal interface PythonRuntimeExecutor {
+interface PythonRuntimeExecutor {
     fun executeSource(
         source: String,
         workingDirectory: File,

@@ -19,7 +19,7 @@ import org.json.JSONObject
  * Owns the process-scoped embedded interpreter thread and its bidirectional terminal transport.
  * Python runs in-process through JNI; a loopback socket carries stdout/stderr and stdin.
  */
-internal class OfficialPythonRuntimeSession(
+class OfficialPythonRuntimeSession(
     private val initializeRuntime: () -> String,
     private val executeCode: (String) -> Int,
     private val interruptRuntime: () -> Unit,

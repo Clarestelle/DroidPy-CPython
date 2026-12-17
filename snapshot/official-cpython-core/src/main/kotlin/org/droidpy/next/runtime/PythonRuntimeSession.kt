@@ -11,7 +11,7 @@ import org.json.JSONObject
  * allowing a Binder-backed session hosted by the isolated :python process to replace it without
  * changing script, package, stdin, Stop, or Pause call sites.
  */
-internal interface PythonRuntimeSession : PythonRuntimeExecutor, Closeable {
+interface PythonRuntimeSession : PythonRuntimeExecutor, Closeable {
     val isInputReady: Boolean
 
     fun initialize(): String

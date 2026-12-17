@@ -5118,7 +5118,7 @@ def clipboard_set(text):
                 }
                 "uninstall" -> {
                     val packageName = request.optString("package").trim()
-                    OfficialPythonPackageManager.buildUninstallArguments(packageName)
+                    PythonPackagePipArguments.buildUninstallArguments(packageName)
                     val overlayRemoved = PythonRuntimeOverlayRegistry(directories.runtimeSitePackages)
                         .uninstall(packageName)
                     val sharedResult = PythonSharedPackageUninstaller(sharedRegistry).uninstall(
@@ -5584,7 +5584,7 @@ def clipboard_set(text):
                 }
                 "uninstall" -> {
                     val packageName = request.optString("package").trim()
-                    OfficialPythonPackageManager.buildUninstallArguments(packageName)
+                    PythonPackagePipArguments.buildUninstallArguments(packageName)
                     // Remove the legacy user-site copy first. If its RECORD is unsafe, fail closed
                     // without releasing the managed owner and allowing the old copy to reappear.
                     val legacyRemoved = manager.uninstallLegacyUserDistribution(

@@ -10,7 +10,7 @@ import org.json.JSONObject
  * All arguments are passed as argv values through runpy; no package name or option is
  * interpolated into a shell command.
  */
-internal class OfficialPythonPackageManager(
+class OfficialPythonPackageManager(
     private val session: PythonRuntimeExecutor,
     private val workingDirectory: File,
     private val targetDirectory: File? = null,

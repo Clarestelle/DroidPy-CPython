@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "snapshot/python-package-core/**"
+      - "snapshot/official-cpython-core/**"
       - "snapshot/settings.gradle.kts"
       - "snapshot/build.gradle.kts"
       - "snapshot/gradle/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "snapshot/python-package-core/**"
+      - "snapshot/official-cpython-core/**"
       - "snapshot/settings.gradle.kts"
       - "snapshot/build.gradle.kts"
       - "snapshot/gradle/**"
@@ -50,4 +52,4 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Run package-core tests
-        run: gradle -p snapshot :python-package-core:test --no-daemon
+        run: gradle -p snapshot :python-package-core:test :official-cpython-core:test --no-daemon
