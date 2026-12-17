@@ -2,7 +2,7 @@
 
 A standalone Gradle build for the Official ARM64 CPython components preserved from DroidPy 2.0.
 
-The reusable CPython modules now live at the repository root and build independently of the original DroidPy application. The original host source context remains under `snapshot/` for provenance and future integration work.
+The reusable CPython modules live at the repository root and build independently of the original DroidPy application. The original host source context remains under `snapshot/` for provenance and future integration work.
 
 ## Modules
 
@@ -16,7 +16,7 @@ The Android module packages the JNI bridge, not a preinstalled Python runtime. R
 
 ## App-facing API
 
-Use `org.droidpy.cpython.android.OfficialPythonHostAdapter` as the host application's entry point. It owns the Binder-backed session and the runtime-specific pip manager; the app does not need to construct the service client or access JNI directly.
+Use `org.droidpy.cpython.android.OfficialPythonHostAdapter` as the host application's entry point. The adapter owns the Binder-backed session and runtime-specific package manager. The host should call the adapter facade rather than accessing implementation-level session, service-client, or package-manager classes.
 
 ```kotlin
 val adapter = OfficialPythonHostAdapter(
@@ -24,14 +24,35 @@ val adapter = OfficialPythonHostAdapter(
     runtimePrefix = installedRuntimePrefix,
     expectedMinorVersion = "3.15",
     workingDirectory = appFilesDir,
-    packageDirectory = File(appFilesDir, "python-packages/official-cpython/site-packages")
+    packageDirectory = File(
+        appFilesDir,
+        "python-packages/official-cpython/site-packages"
+    )
 )
-val runtime = adapter.initialize()
-val session = adapter.session
-val packages = adapter.packageManager
+
+// initialize() performs service/runtime and pip setup.
+// Run initialization and other blocking runtime/package operations on a worker thread.
+val initialization = adapter.initialize()
+
+// Execute scripts through the adapter; callbacks receive runtime output.
+val exitCode = adapter.executeScript(
+    script = File(appFilesDir, "main.py"),
+    onOutput = { output -> /* forward output to the host UI */ }
+)
+
+// Package operations also go through the facade.
+val installExitCode = adapter.installPackage(
+    packageName = "httpx",
+    preferBinary = true,
+    onOutput = { output -> /* forward package output */ }
+)
+val installed = adapter.listInstalledPackages()
+
+// Close when the host no longer needs the runtime session.
+adapter.close()
 ```
 
-Close the adapter when the host no longer needs the runtime session. The package manager writes only to the supplied runtime-specific package directory; this API does not accept Termux or shared-runtime package paths.
+The example assumes the runtime has already been installed into `installedRuntimePrefix`, the script exists, and all blocking calls run off the main thread. The package manager writes only to the supplied runtime-specific package directory; this API does not accept Termux or shared-runtime package paths.
 
 ## Build and test
 
@@ -55,15 +76,14 @@ gradle --configure-on-demand \
 The same checks run in [GitHub Actions](https://github.com/sumengjin/DroidPy-CPython/actions/workflows/python-package-core.yml).
 
 Latest verified standalone build:
-- CI run #18: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50101778509)
-- Validated source commit: `4f380e5c2b7991e6b40c5d8b8743b67eeebcf51b`
-- Verified tasks: `:python-package-core:test`, `:official-cpython-core:test`, `:official-cpython-android:assembleDebug`
-- The run completed all workflow steps successfully, including both JVM test suites, the Android Kotlin service/IPC compilation, the ARM64 CMake JNI target and AAR assembly.
-- Earlier namespace-only CI run #16 also passed at `409c521988563916c8f52f290c9743d134f9ab4e`; the intermediate path-move run #17 was cancelled and is superseded by successful run #18.
+- CI run #19: [successful](https://github.com/sumengjin/DroidPy-CPython/actions/runs/50151236541)
+- Validated source commit: `de96c7590aee354883120bf66cbd1687a52c3cd8`
+- The run completed both JVM test suites, Android Kotlin compilation, ARM64 CMake JNI compilation and Android AAR assembly.
+- CI #18 also passed at `4f380e5c2b7991e6b40c5d8b8743b67eeebcf51b`, validating the namespace-and-path move.
 
 ## Host snapshot and remaining work
 
-`snapshot/` preserves the original DroidPy 2.0 integration context. It is not part of the root Gradle build. In particular, `EmbeddedTermuxBridge.kt` still contains mixed Termux/Official-CPython host responsibilities, and shared package transaction/registry code remains in the host snapshot because it served both runtimes. UI/settings integration and a clean host-facing API still need separate work before this can be treated as a drop-in SDK for another app.
+`snapshot/` preserves the original DroidPy 2.0 integration context. It is not part of the root Gradle build. In particular, `EmbeddedTermuxBridge.kt` still contains mixed Termux/Official-CPython host responsibilities, and shared package transaction/registry code remains in the host snapshot because it served both runtimes. UI/settings integration and consuming-host integration coverage still need separate work before this can be treated as a drop-in SDK for another app.
 
 The source snapshot was captured from:
 - Source repository: https://github.com/sumengjin/DroidPy-2.0
