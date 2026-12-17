@@ -153,12 +153,10 @@ class LongTaskService : Service() {
         RuntimeTaskSubmissionPolicy.submit(
             executor = runtimeExecutor,
             task = {
-                try {
-                    // Accepted controls finish before the host/session is closed.
-                    controlExecutor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                } finally {
+                // Do not close the host until every accepted control has finished.
+                // Defer restoring interruption until after close so session cleanup is not
+                // itself interrupted while waiting for its runtime worker.
+                ExecutorTerminationPolicy.runAfterTermination(controlExecutor) {
                     controlLifecycleLock.writeLock().lock()
                     try {
                         runCatching { runtimeHost?.close() }
