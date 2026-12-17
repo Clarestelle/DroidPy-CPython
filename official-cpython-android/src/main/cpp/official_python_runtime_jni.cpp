@@ -17,7 +17,6 @@ namespace {
 std::mutex g_mutex;
 void* g_python_handle = nullptr;
 std::vector<void*> g_python_external_handles;
-std::vector<std::string> g_python_external_paths;
 std::string g_loaded_path;
 std::string g_loaded_prefix;
 std::string g_python_version;
@@ -95,7 +94,6 @@ bool isPythonExternalLibraryName(const std::string& name) {
 bool loadPythonExternalLibraries(
         const std::string& runtimePrefix,
         std::vector<void*>* handles,
-        std::vector<std::string>* loadedPaths,
         std::string* failure) {
     const std::string libraryDirectory = runtimePrefix + "/lib";
     DIR* directory = opendir(libraryDirectory.c_str());
@@ -140,13 +138,11 @@ bool loadPythonExternalLibraries(
             const char* error = dlerror();
             for (auto it = handles->rbegin(); it != handles->rend(); ++it) dlclose(*it);
             handles->clear();
-            loadedPaths->clear();
             *failure = std::string("Android linker could not load official CPython external library ") +
                        path + ": " + (error == nullptr ? "unknown linker error" : error);
             return false;
         }
         handles->push_back(handle);
-        loadedPaths->push_back(path);
     }
     return true;
 }
@@ -154,7 +150,6 @@ bool loadPythonExternalLibraries(
 void closePythonExternalLibraries(std::vector<void*>* handles) {
     for (auto it = handles->rbegin(); it != handles->rend(); ++it) dlclose(*it);
     handles->clear();
-    g_python_external_paths.clear();
 }
 
 struct SavedEnvironmentValue {
@@ -238,7 +233,6 @@ Java_org_droidpy_cpython_runtime_OfficialPythonRuntimeNative_loadLibrary(
         if (!loadPythonExternalLibraries(
                 prefix,
                 &g_python_external_handles,
-                &g_python_external_paths,
                 &externalLoadFailure)) {
             closePythonExternalLibraries(&g_python_external_handles);
             throwIllegalState(env, externalLoadFailure);
