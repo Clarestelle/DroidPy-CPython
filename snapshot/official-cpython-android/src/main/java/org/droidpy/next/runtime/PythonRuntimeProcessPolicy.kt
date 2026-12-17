@@ -6,7 +6,7 @@ package org.droidpy.next.runtime
  * Keep process selection explicit: the UI process must never initialize JNI CPython,
  * while the Python service must never initialize UI-only application facilities.
  */
-internal object PythonRuntimeProcessPolicy {
+object PythonRuntimeProcessPolicy {
     const val PROCESS_SUFFIX = ":python"
 
     fun pythonProcessName(packageName: String): String = "$packageName$PROCESS_SUFFIX"
