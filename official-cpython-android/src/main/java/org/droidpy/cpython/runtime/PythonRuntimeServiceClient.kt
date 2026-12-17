@@ -140,7 +140,6 @@ class PythonRuntimeServiceClient(
             ensureConnected()
             val requestId = UUID.randomUUID().toString()
             val result = CompletableFuture<Int>()
-            val accepted = AtomicBoolean(false)
             pending[requestId] = { message ->
                 val data = message.data
                 when (message.what) {
@@ -149,8 +148,6 @@ class PythonRuntimeServiceClient(
                             result.completeExceptionally(
                                 IllegalStateException(data.getString(PythonRuntimeIpc.KEY_ERROR) ?: "Python execution was rejected")
                             )
-                        } else {
-                            accepted.set(true)
                         }
                     }
                     PythonRuntimeIpc.MESSAGE_OUTPUT -> {
@@ -168,6 +165,12 @@ class PythonRuntimeServiceClient(
                             result.complete(data.getInt(PythonRuntimeIpc.KEY_EXIT_CODE, 1))
                         }
                     }
+                    else -> result.completeExceptionally(
+                        IllegalStateException(
+                            data.getString(PythonRuntimeIpc.KEY_ERROR)
+                                ?: "Unexpected Python service reply (${message.what})"
+                        )
+                    )
                 }
             }
 
@@ -279,7 +282,8 @@ class PythonRuntimeServiceClient(
                 requestOnce(
                     PythonRuntimeIpc.MESSAGE_CLOSE,
                     PythonRuntimeIpc.MESSAGE_CLOSED,
-                    CLOSE_TIMEOUT_MS
+                    timeoutMs = CLOSE_TIMEOUT_MS,
+                    allowClosed = true
                 )
             }
         }
@@ -319,8 +323,8 @@ class PythonRuntimeServiceClient(
         return canonical
     }
 
-    private fun ensureConnected() {
-        check(!closed.get()) { "Python service session is closed" }
+    private fun ensureConnected(allowClosed: Boolean = false) {
+        check(allowClosed || !closed.get()) { "Python service session is closed" }
         checkNotMainThread()
         val latch: CountDownLatch
         synchronized(connectionLock) {
@@ -352,9 +356,10 @@ class PythonRuntimeServiceClient(
         what: Int,
         expectedReply: Int,
         timeoutMs: Long = REQUEST_TIMEOUT_MS,
+        allowClosed: Boolean = false,
         populate: Bundle.() -> Unit = {}
     ): Bundle {
-        ensureConnected()
+        ensureConnected(allowClosed = allowClosed)
         val requestId = UUID.randomUUID().toString()
         val future = CompletableFuture<Bundle>()
         pending[requestId] = { message ->
