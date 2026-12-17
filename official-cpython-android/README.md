@@ -4,7 +4,7 @@ This Android library is the app-facing integration boundary for Official ARM64 C
 
 ## Public entry point
 
-Use `org.droidpy.cpython.android.OfficialPythonHostAdapter`. The adapter composes:
+Use `org.droidpy.cpython.android.OfficialPythonHostAdapter`. Runtime and IPC implementation classes live in `org.droidpy.cpython.runtime`; source paths match that package namespace. The JNI entry points use the same namespace. The adapter composes:
 
 - `PythonRuntimeServiceClient` for the Binder/Messenger connection to the isolated `:python` service.
 - `OfficialPythonPackageEnvironment` for pip detection and bootstrap.
