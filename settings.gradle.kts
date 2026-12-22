@@ -15,4 +15,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DroidPy-CPython"
-include(":python-package-core", ":official-cpython-core", ":official-cpython-android")
+include(
+    ":python-package-core",
+    ":python-package-sharing-core",
+    ":official-cpython-core",
+    ":official-cpython-android"
+)
